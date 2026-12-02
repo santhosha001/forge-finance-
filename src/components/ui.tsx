@@ -1,4 +1,5 @@
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
 export function cn(...parts: Array<string | false | null | undefined>) {
@@ -78,7 +79,8 @@ export function Modal({ open, onClose, title, subtitle, children, footer, width 
   }, [open, onClose])
 
   if (!open) return null
-  return (
+  // A portal keeps dialogs above the sidebar no matter which page renders them.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 animate-fade bg-slate-950/50 backdrop-blur-[2px]" onClick={onClose} />
       <div className={cn('relative z-10 max-h-[92vh] w-full animate-rise overflow-hidden rounded-2xl bg-white shadow-2xl', width)} role="dialog" aria-modal="true" aria-label={title}>
@@ -92,7 +94,8 @@ export function Modal({ open, onClose, title, subtitle, children, footer, width 
         <div className="max-h-[68vh] overflow-y-auto px-6 py-5">{children}</div>
         {footer ? <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-4">{footer}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

@@ -43,6 +43,7 @@ interface AppContextValue {
   openTransactionForm: (transaction?: Transaction, defaults?: Partial<Transaction>) => void
   closeTransactionForm: () => void
   addTransaction: (value: NewTransaction) => Transaction
+  addTransactions: (values: NewTransaction[]) => number
   updateTransaction: (id: string, value: NewTransaction) => void
   deleteTransaction: (id: string) => void
   addCategory: (value: NewCategory) => void
@@ -230,6 +231,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateData((current) => ({ ...current, transactions: [row, ...current.transactions] }))
     persist([{ kind: 'upsert', entity: 'transactions', rows: [row] }], 'Transaction added')
     return row
+  }, [notify, persist, updateData])
+
+  const addTransactions = useCallback((values: NewTransaction[]) => {
+    if (!values.length) return 0
+    const rows: Transaction[] = values.map((value) => ({
+      ...value,
+      id: uid(),
+      createdAt: new Date().toISOString(),
+      source: value.source ?? 'manual',
+    }))
+    updateData((current) => ({ ...current, transactions: [...rows, ...current.transactions] }))
+    persist(
+      [{ kind: 'upsert', entity: 'transactions', rows }],
+      rows.length === 1 ? 'Imported 1 transaction' : `Imported ${rows.length} transactions`,
+    )
+    return rows.length
   }, [notify, persist, updateData])
 
   const updateTransaction = useCallback((id: string, value: NewTransaction) => {
@@ -493,7 +510,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     user, authReady, signIn, signOut, reload,
     toasts, notify, dismissToast, confirmation, requestConfirm, closeConfirm,
     transactionForm, openTransactionForm, closeTransactionForm,
-    addTransaction, updateTransaction, deleteTransaction,
+    addTransaction, updateTransaction, deleteTransaction, addTransactions,
     addCategory, updateCategory, deleteCategory,
     addAccount, updateAccount, deleteAccount,
     addBudget, updateBudget, deleteBudget,
@@ -504,7 +521,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     data, loading, saving, error, user, authReady, signIn, signOut, reload,
     toasts, notify, dismissToast, confirmation, requestConfirm, closeConfirm,
     transactionForm, openTransactionForm, closeTransactionForm,
-    addTransaction, updateTransaction, deleteTransaction,
+    addTransaction, updateTransaction, deleteTransaction, addTransactions,
     addCategory, updateCategory, deleteCategory,
     addAccount, updateAccount, deleteAccount,
     addBudget, updateBudget, deleteBudget,

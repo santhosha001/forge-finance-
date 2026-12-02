@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Download, Plus, RotateCcw, Search, SlidersHorizontal } from 'lucide-react'
+import { Download, Plus, RotateCcw, Search, SlidersHorizontal, Upload } from 'lucide-react'
 import { useApp } from '../context/AppDataContext'
 import { buildSummary, filterTransactions } from '../lib/selectors'
 import { csvEscape, formatMoney, todayISO } from '../lib/format'
 import type { TransactionFilters } from '../types'
 import { TransactionTable } from '../components/TransactionTable'
+import { ImportStatementModal } from '../components/ImportStatementModal'
 import { Button, Card, Field, Input, PageHeader, Select } from '../components/ui'
 
 const initialFilters: TransactionFilters = { search: '', type: 'all', scope: 'all', categoryId: 'all', accountId: 'all', start: '', end: '', sort: 'date_desc' }
@@ -13,6 +14,7 @@ export function TransactionsPage({ mode = 'all' }: { mode?: 'all' | 'income' | '
   const { data, openTransactionForm, notify } = useApp()
   const [filters, setFilters] = useState<TransactionFilters>({ ...initialFilters, type: mode === 'all' ? 'all' : mode })
   const [visible, setVisible] = useState(12)
+  const [importOpen, setImportOpen] = useState(false)
 
   const set = <K extends keyof TransactionFilters>(key: K, value: TransactionFilters[K]) => {
     setFilters((prev) => ({ ...prev, [key]: value }))
@@ -41,9 +43,12 @@ export function TransactionsPage({ mode = 'all' }: { mode?: 'all' | 'income' | '
   return (
     <div className="animate-fade">
       <PageHeader title={title} description={description} actions={<>
+        <Button variant="outline" onClick={() => setImportOpen(true)}><Upload size={15} /> Import statement</Button>
         <Button variant="outline" onClick={exportCsv} disabled={!rows.length}><Download size={15} /> Export CSV</Button>
         <Button onClick={() => openTransactionForm(undefined, { type: mode === 'expense' ? 'expense' : 'income', scope: 'personal' })}><Plus size={16} /> Add {mode === 'all' ? 'transaction' : mode}</Button>
       </>} />
+
+      <ImportStatementModal open={importOpen} onClose={() => setImportOpen(false)} />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <Card className="p-4"><p className="text-xs text-slate-500">Matching income</p><p className="mt-1 text-xl font-semibold text-emerald-600 tabular-nums">{formatMoney(totals.totalIncome, data.currency)}</p></Card>
