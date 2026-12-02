@@ -1,14 +1,20 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Account, AppData, Budget, Category, Recurring, Transaction } from '../types'
+import type { Account, AppData, Budget, Category, Receipt, Recurring, Transaction } from '../types'
 import { createSeedData, emptyData } from './seed'
 
 /** Entities that are persisted per row instead of as one whole-state blob. */
-export type EntityName = 'transactions' | 'categories' | 'accounts' | 'budgets' | 'recurring'
+export type EntityName = 'transactions' | 'categories' | 'accounts' | 'budgets' | 'recurring' | 'receipts'
 
 export type RepositoryOp =
   | { kind: 'upsert'; entity: EntityName; rows: object[] }
   | { kind: 'delete'; entity: EntityName; ids: string[] }
   | { kind: 'settings'; patch: Partial<Pick<AppData, 'currency' | 'businessName'>> }
+
+export interface UploadReceiptInput {
+  id: string
+  transactionId: string
+  file: File
+}
 
 export interface DataRepository {
   readonly name: 'local' | 'supabase'
@@ -22,6 +28,34 @@ export interface DataRepository {
   clearCache(userId?: string): void
   /** Erase every row owned by the signed-in user. */
   clear(): Promise<void>
+  /** Store a receipt file and its metadata row. */
+  uploadReceipt(input: UploadReceiptInput): Promise<Receipt>
+  /** Short-lived link for viewing a stored receipt. */
+  receiptUrl(receipt: Receipt): Promise<string>
+  /** Remove a receipt file and its metadata row. */
+  deleteReceipt(receipt: Receipt): Promise<void>
+}
+
+export const MAX_RECEIPT_BYTES = 10 * 1024 * 1024
+export const RECEIPT_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const
+
+/** Returns a human message when a file cannot be attached, or null when it is fine. */
+export function validateReceiptFile(file: File): string | null {
+  if (!RECEIPT_MIME_TYPES.includes(file.type as (typeof RECEIPT_MIME_TYPES)[number])) {
+    return 'Attach a PNG, JPEG, WebP image or a PDF.'
+  }
+  if (file.size > MAX_RECEIPT_BYTES) return 'Receipts must be 10 MB or smaller.'
+  if (file.size === 0) return 'That file is empty.'
+  return null
+}
+
+function receiptExtension(file: File): string {
+  const fromName = file.name.split('.').pop()?.toLowerCase()
+  if (fromName && /^[a-z0-9]{1,5}$/.test(fromName)) return fromName
+  if (file.type === 'application/pdf') return 'pdf'
+  if (file.type === 'image/png') return 'png'
+  if (file.type === 'image/webp') return 'webp'
+  return 'jpg'
 }
 
 const KEY = 'forge-finance:data:v1'
@@ -33,6 +67,7 @@ const ENTITY_KEY: Record<EntityName, keyof AppData> = {
   accounts: 'accounts',
   budgets: 'budgets',
   recurring: 'recurring',
+  receipts: 'receipts',
 }
 
 const TABLE: Record<EntityName, string> = {
@@ -41,11 +76,12 @@ const TABLE: Record<EntityName, string> = {
   accounts: 'accounts',
   budgets: 'budgets',
   recurring: 'recurring_transactions',
+  receipts: 'receipts',
 }
 
 /** Parents first on write, children first on delete. */
-const WRITE_ORDER: EntityName[] = ['categories', 'accounts', 'budgets', 'recurring', 'transactions']
-const DELETE_ORDER: EntityName[] = ['transactions', 'budgets', 'recurring', 'accounts', 'categories']
+const WRITE_ORDER: EntityName[] = ['categories', 'accounts', 'budgets', 'recurring', 'transactions', 'receipts']
+const DELETE_ORDER: EntityName[] = ['receipts', 'transactions', 'budgets', 'recurring', 'accounts', 'categories']
 
 function mergeRows<T extends { id: string }>(current: T[], incoming: T[]): T[] {
   const byId = new Map(current.map((row) => [row.id, row]))
@@ -56,15 +92,21 @@ function mergeRows<T extends { id: string }>(current: T[], incoming: T[]): T[] {
 function localDelete(data: AppData, entity: EntityName, ids: string[]): AppData {
   const removed = new Set(ids)
   switch (entity) {
-    case 'transactions':
-      return { ...data, transactions: data.transactions.filter((row) => !removed.has(row.id)) }
-    case 'accounts':
+    case 'transactions': {
+      const transactions = data.transactions.filter((row) => !removed.has(row.id))
+      return { ...data, transactions, receipts: data.receipts.filter((row) => !removed.has(row.transactionId)) }
+    }
+    case 'accounts': {
+      const kept = data.transactions.filter((row) => !removed.has(row.accountId) && !(row.toAccountId && removed.has(row.toAccountId)))
+      const dropped = new Set(data.transactions.filter((row) => !kept.includes(row)).map((row) => row.id))
       return {
         ...data,
         accounts: data.accounts.filter((row) => !removed.has(row.id)),
-        transactions: data.transactions.filter((row) => !removed.has(row.accountId) && !(row.toAccountId && removed.has(row.toAccountId))),
+        transactions: kept,
         recurring: data.recurring.filter((row) => !removed.has(row.accountId)),
+        receipts: data.receipts.filter((row) => !dropped.has(row.transactionId)),
       }
+    }
     case 'categories':
       return {
         ...data,
@@ -77,7 +119,18 @@ function localDelete(data: AppData, entity: EntityName, ids: string[]): AppData 
       return { ...data, budgets: data.budgets.filter((row) => !removed.has(row.id)) }
     case 'recurring':
       return { ...data, recurring: data.recurring.filter((row) => !removed.has(row.id)) }
+    case 'receipts':
+      return { ...data, receipts: data.receipts.filter((row) => !removed.has(row.id)) }
   }
+}
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read that file'))
+    reader.readAsDataURL(file)
+  })
 }
 
 export class LocalRepository implements DataRepository {
@@ -144,6 +197,32 @@ export class LocalRepository implements DataRepository {
 
   async clear(): Promise<void> {
     localStorage.removeItem(KEY)
+  }
+
+  async uploadReceipt({ id, transactionId, file }: UploadReceiptInput): Promise<Receipt> {
+    // Local mode keeps the file inside the browser store, so it needs a smaller ceiling.
+    if (file.size > 1.5 * 1024 * 1024) {
+      throw new Error('Without Supabase, receipts are stored in the browser. Use a file under 1.5 MB.')
+    }
+    const receipt: Receipt = {
+      id,
+      transactionId,
+      storagePath: await readAsDataUrl(file),
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      createdAt: new Date().toISOString(),
+    }
+    await this.apply([{ kind: 'upsert', entity: 'receipts', rows: [receipt] }])
+    return receipt
+  }
+
+  async receiptUrl(receipt: Receipt): Promise<string> {
+    return receipt.storagePath
+  }
+
+  async deleteReceipt(receipt: Receipt): Promise<void> {
+    await this.apply([{ kind: 'delete', entity: 'receipts', ids: [receipt.id] }])
   }
 
   private async save(data: AppData): Promise<void> {
@@ -225,12 +304,13 @@ export class SupabaseRepository implements DataRepository {
 
   async load(): Promise<AppData> {
     const userId = await this.currentUserId()
-    const [transactions, categories, accounts, budgets, recurring, profile] = await Promise.all([
+    const [transactions, categories, accounts, budgets, recurring, receipts, profile] = await Promise.all([
       this.table('transactions'),
       this.table('categories'),
       this.table('accounts'),
       this.table('budgets'),
       this.table('recurring_transactions'),
+      this.table('receipts'),
       this.client.from('profiles').select('currency, business_name').eq('id', userId).maybeSingle(),
     ])
     if (profile.error) throw profile.error
@@ -241,6 +321,7 @@ export class SupabaseRepository implements DataRepository {
       accounts: accounts.map((row) => fromSnake<Account>(row)),
       budgets: budgets.map((row) => fromSnake<Budget>(row)),
       recurring: recurring.map((row) => fromSnake<Recurring>(row)),
+      receipts: receipts.map((row) => fromSnake<Receipt>(row)),
       currency: profile.data?.currency ?? 'INR',
       businessName: profile.data?.business_name ?? 'Forge Media',
       demoData: false,
@@ -295,10 +376,68 @@ export class SupabaseRepository implements DataRepository {
 
   async clear(): Promise<void> {
     const userId = await this.currentUserId()
+    await this.removeAllFiles(userId)
     for (const entity of DELETE_ORDER) {
       const { error } = await this.client.from(TABLE[entity]).delete().eq('user_id', userId)
       if (error) throw error
     }
+  }
+
+  /** Best-effort removal of every stored file under the user's folder. */
+  private async removeAllFiles(userId: string): Promise<void> {
+    const bucket = this.client.storage.from('receipts')
+    try {
+      const { data: folders } = await bucket.list(userId, { limit: 1000 })
+      const paths: string[] = []
+      for (const folder of folders ?? []) {
+        if (folder.id) continue
+        const { data: files } = await bucket.list(`${userId}/${folder.name}`, { limit: 1000 })
+        for (const file of files ?? []) paths.push(`${userId}/${folder.name}/${file.name}`)
+      }
+      if (paths.length) await bucket.remove(paths)
+    } catch {
+      // A failed cleanup leaves orphaned files, never broken books.
+    }
+  }
+
+  async uploadReceipt({ id, transactionId, file }: UploadReceiptInput): Promise<Receipt> {
+    const userId = await this.currentUserId()
+    const path = `${userId}/${transactionId}/${id}.${receiptExtension(file)}`
+    const bucket = this.client.storage.from('receipts')
+    const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type, upsert: false })
+    if (uploadError) throw uploadError
+
+    const { data, error } = await this.client
+      .from('receipts')
+      .insert({
+        id,
+        user_id: userId,
+        transaction_id: transactionId,
+        storage_path: path,
+        file_name: file.name,
+        mime_type: file.type,
+        size_bytes: file.size,
+      })
+      .select('*')
+      .single()
+    if (error) {
+      // Do not leave a file behind when its metadata row is rejected.
+      await bucket.remove([path])
+      throw error
+    }
+    return fromSnake<Receipt>(data as Record<string, unknown>)
+  }
+
+  async receiptUrl(receipt: Receipt): Promise<string> {
+    const { data, error } = await this.client.storage.from('receipts').createSignedUrl(receipt.storagePath, 60 * 10)
+    if (error) throw error
+    return data.signedUrl
+  }
+
+  async deleteReceipt(receipt: Receipt): Promise<void> {
+    const { error } = await this.client.from('receipts').delete().eq('id', receipt.id)
+    if (error) throw error
+    await this.client.storage.from('receipts').remove([receipt.storagePath])
   }
 }
 

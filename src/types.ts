@@ -91,6 +91,7 @@ export interface AppData {
   accounts: Account[]
   budgets: Budget[]
   recurring: Recurring[]
+  receipts: Receipt[]
   demoData: boolean
   currency: string
   businessName: string

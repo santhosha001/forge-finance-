@@ -157,13 +157,38 @@ export function budgetSpend(budget: Budget, transactions: Transaction[]): number
   }, 0)
 }
 
-export function advanceRecurring(recurring: Recurring, from?: Date): string {
-  const date = new Date(`${(from ?? new Date()).toISOString().slice(0, 10)}T00:00:00`)
+const pad = (value: number) => String(value).padStart(2, '0')
+
+/** Format a Date as YYYY-MM-DD in local time, without the UTC shift. */
+export function localDateString(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/** Parse a YYYY-MM-DD string as local midnight. */
+export function parseLocalDate(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, (month ?? 1) - 1, day ?? 1)
+}
+
+export function advanceRecurring(recurring: Recurring, from?: string): string {
+  const base = from ? parseLocalDate(from) : new Date()
+  const date = new Date(base.getFullYear(), base.getMonth(), base.getDate())
   switch (recurring.frequency) {
-    case 'daily': date.setDate(date.getDate() + 1); break
-    case 'weekly': date.setDate(date.getDate() + 7); break
-    case 'monthly': date.setMonth(date.getMonth() + 1); break
-    case 'yearly': date.setFullYear(date.getFullYear() + 1); break
+    case 'daily':
+      date.setDate(date.getDate() + 1)
+      break
+    case 'weekly':
+      date.setDate(date.getDate() + 7)
+      break
+    case 'monthly':
+    case 'yearly': {
+      // Clamp to the last day of the target month instead of overflowing into the next one.
+      const day = date.getDate()
+      const target = new Date(date.getFullYear(), date.getMonth() + (recurring.frequency === 'yearly' ? 12 : 1), 1)
+      const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate()
+      target.setDate(Math.min(day, lastDay))
+      return localDateString(target)
+    }
   }
-  return date.toISOString().slice(0, 10)
+  return localDateString(date)
 }

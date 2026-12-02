@@ -151,9 +151,9 @@ export function createSeedData(): AppData {
     { id: uid(), name: 'Gym membership', amount: 2500, type: 'expense', scope: 'personal', categoryId: categories.find((c) => c.name === 'Gym')!.id, accountId: accounts[2].id, frequency: 'monthly', startDate: `${months[0]}-12`, nextRunDate: `${months[months.length - 1]}-12`, isActive: true, notes: '', isDemo: true },
   ]
 
-  return { version: 1, transactions, categories, accounts, budgets, recurring, demoData: true, currency: 'INR', businessName: 'Forge Media' }
+  return { version: 1, transactions, categories, accounts, budgets, recurring, receipts: [], demoData: true, currency: 'INR', businessName: 'Forge Media' }
 }
 
 export function emptyData(): AppData {
-  return { version: 1, transactions: [], categories: [], accounts: [], budgets: [], recurring: [], demoData: false, currency: 'INR', businessName: 'Forge Media' }
+  return { version: 1, transactions: [], categories: [], accounts: [], budgets: [], recurring: [], receipts: [], demoData: false, currency: 'INR', businessName: 'Forge Media' }
 }

@@ -1,8 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
-import type { Account, AppData, Budget, Category, Recurring, Transaction } from '../types'
+import type { Account, AppData, Budget, Category, Receipt, Recurring, Transaction } from '../types'
 import { uid } from '../lib/format'
-import { repository, supabaseAuth, supabaseConfigured, type RepositoryOp } from '../lib/repository'
+import {
+  repository,
+  supabaseAuth,
+  supabaseConfigured,
+  validateReceiptFile,
+  type RepositoryOp,
+} from '../lib/repository'
 import { createSeedData, emptyData } from '../lib/seed'
 import { advanceRecurring } from '../lib/selectors'
 
@@ -36,7 +42,7 @@ interface AppContextValue {
   transactionForm: { open: boolean; transaction?: Transaction; defaults?: Partial<Transaction> }
   openTransactionForm: (transaction?: Transaction, defaults?: Partial<Transaction>) => void
   closeTransactionForm: () => void
-  addTransaction: (value: NewTransaction) => void
+  addTransaction: (value: NewTransaction) => Transaction
   updateTransaction: (id: string, value: NewTransaction) => void
   deleteTransaction: (id: string) => void
   addCategory: (value: NewCategory) => void
@@ -54,6 +60,9 @@ interface AppContextValue {
   toggleRecurring: (id: string) => void
   postRecurring: (id: string) => void
   transfer: (value: { fromId: string; toId: string; amount: number; date: string; name: string; notes: string; scope: 'business' | 'personal' }) => void
+  addReceipt: (transactionId: string, file: File) => Promise<void>
+  removeReceipt: (receiptId: string) => void
+  receiptLink: (receipt: Receipt) => Promise<string | null>
   clearDemoData: () => void
   resetAll: () => void
   replaceAll: (data: AppData) => void
@@ -220,6 +229,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const row: Transaction = { ...value, id: uid(), createdAt: new Date().toISOString(), source: value.source ?? 'manual' }
     updateData((current) => ({ ...current, transactions: [row, ...current.transactions] }))
     persist([{ kind: 'upsert', entity: 'transactions', rows: [row] }], 'Transaction added')
+    return row
   }, [notify, persist, updateData])
 
   const updateTransaction = useCallback((id: string, value: NewTransaction) => {
@@ -235,7 +245,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [notify, persist, updateData])
 
   const deleteTransaction = useCallback((id: string) => {
-    updateData((current) => ({ ...current, transactions: current.transactions.filter((row) => row.id !== id) }))
+    updateData((current) => ({
+      ...current,
+      transactions: current.transactions.filter((row) => row.id !== id),
+      receipts: current.receipts.filter((row) => row.transactionId !== id),
+    }))
     persist([{ kind: 'delete', entity: 'transactions', ids: [id] }], 'Transaction deleted')
   }, [notify, persist, updateData])
 
@@ -298,13 +312,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [notify, persist, updateData])
 
   const deleteAccount = useCallback((id: string) => {
-    updateData((current) => ({
-      ...current,
-      accounts: current.accounts.filter((entry) => entry.id !== id),
-      transactions: current.transactions.filter((entry) => entry.accountId !== id && entry.toAccountId !== id),
-      recurring: current.recurring.filter((entry) => entry.accountId !== id),
-    }))
-    // The database cascades the linked transactions and recurring rules.
+    updateData((current) => {
+      const dropped = new Set(
+        current.transactions.filter((entry) => entry.accountId === id || entry.toAccountId === id).map((entry) => entry.id),
+      )
+      return {
+        ...current,
+        accounts: current.accounts.filter((entry) => entry.id !== id),
+        transactions: current.transactions.filter((entry) => !dropped.has(entry.id)),
+        recurring: current.recurring.filter((entry) => entry.accountId !== id),
+        receipts: current.receipts.filter((entry) => !dropped.has(entry.transactionId)),
+      }
+    })
+    // The database cascades the linked transactions, receipts and recurring rules.
     persist([{ kind: 'delete', entity: 'accounts', ids: [id] }], 'Account deleted')
   }, [notify, persist, updateData])
 
@@ -353,13 +373,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const postRecurring = useCallback((id: string) => {
     const rule = dataRef.current.recurring.find((entry) => entry.id === id)
     if (!rule || !rule.isActive) return
+    const externalId = `recurring:${rule.id}:${rule.nextRunDate}`
+    // The daily database job writes the same external id, so posting here cannot duplicate it.
+    if (dataRef.current.transactions.some((entry) => entry.externalId === externalId)) {
+      notify('That occurrence is already posted')
+      return
+    }
     const entry: Transaction = {
       id: uid(), name: rule.name, amount: rule.amount, type: rule.type, scope: rule.scope,
       categoryId: rule.categoryId, accountId: rule.accountId, toAccountId: null,
       paymentMethod: 'Automatic', date: rule.nextRunDate, merchant: '', notes: rule.notes,
-      source: 'recurring', createdAt: new Date().toISOString(),
+      source: 'recurring', externalId, createdAt: new Date().toISOString(),
     }
-    const nextRule: Recurring = { ...rule, nextRunDate: advanceRecurring(rule) }
+    const nextRule: Recurring = { ...rule, nextRunDate: advanceRecurring(rule, rule.nextRunDate) }
     updateData((current) => ({
       ...current,
       transactions: [entry, ...current.transactions],
@@ -370,6 +396,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
       { kind: 'upsert', entity: 'transactions', rows: [entry] },
     ], 'Recurring entry posted')
   }, [notify, persist, updateData])
+
+  const addReceipt = useCallback(async (transactionId: string, file: File) => {
+    const problem = validateReceiptFile(file)
+    if (problem) {
+      notify(problem, 'error')
+      throw new Error(problem)
+    }
+    pending.current += 1
+    setSaving(true)
+    try {
+      const receipt = await repository.uploadReceipt({ id: uid(), transactionId, file })
+      updateData((current) => ({ ...current, receipts: [...current.receipts, receipt] }))
+      notify('Receipt attached')
+    } catch (err) {
+      const message = messageOf(err, 'Could not attach that receipt')
+      setError(message)
+      notify(message, 'error')
+      throw err
+    } finally {
+      pending.current = Math.max(0, pending.current - 1)
+      if (pending.current === 0) setSaving(false)
+    }
+  }, [notify, updateData])
+
+  const removeReceipt = useCallback((receiptId: string) => {
+    const receipt = dataRef.current.receipts.find((row) => row.id === receiptId)
+    if (!receipt) return
+    updateData((current) => ({ ...current, receipts: current.receipts.filter((row) => row.id !== receiptId) }))
+    enqueue(() => repository.deleteReceipt(receipt), () => notify('Receipt removed'))
+  }, [enqueue, notify, updateData])
+
+  const receiptLink = useCallback(async (receipt: Receipt) => {
+    try {
+      return await repository.receiptUrl(receipt)
+    } catch (err) {
+      const message = messageOf(err, 'Could not open that receipt')
+      notify(message, 'error')
+      return null
+    }
+  }, [notify])
 
   const transfer = useCallback(({ fromId, toId, amount, date, name, notes, scope }: { fromId: string; toId: string; amount: number; date: string; name: string; notes: string; scope: 'business' | 'personal' }) => {
     const entry: Transaction = {
@@ -432,6 +498,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addAccount, updateAccount, deleteAccount,
     addBudget, updateBudget, deleteBudget,
     addRecurring, updateRecurring, deleteRecurring, toggleRecurring, postRecurring,
+    addReceipt, removeReceipt, receiptLink,
     transfer, clearDemoData, resetAll, replaceAll, updateSettings,
   }), [
     data, loading, saving, error, user, authReady, signIn, signOut, reload,
@@ -442,6 +509,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addAccount, updateAccount, deleteAccount,
     addBudget, updateBudget, deleteBudget,
     addRecurring, updateRecurring, deleteRecurring, toggleRecurring, postRecurring,
+    addReceipt, removeReceipt, receiptLink,
     transfer, clearDemoData, resetAll, replaceAll, updateSettings,
   ])
 

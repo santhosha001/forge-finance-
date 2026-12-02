@@ -3,6 +3,7 @@ import { useApp } from '../context/AppDataContext'
 import type { Transaction, TransactionType } from '../types'
 import { todayISO } from '../lib/format'
 import { Button, Field, Input, Modal, Select, Textarea } from './ui'
+import { PendingReceipts, ReceiptsField } from './ReceiptsField'
 
 const paymentMethods = ['Bank Transfer', 'UPI', 'Cash', 'Credit Card', 'Debit Card', 'Automatic', 'Pending']
 
@@ -13,9 +14,11 @@ const blank = (): Omit<Transaction, 'id' | 'createdAt'> => ({
 })
 
 export function TransactionForm() {
-  const { transactionForm, closeTransactionForm, data, addTransaction, updateTransaction } = useApp()
+  const { transactionForm, closeTransactionForm, data, addTransaction, updateTransaction, addReceipt } = useApp()
   const [form, setForm] = useState(blank())
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [pendingFiles, setPendingFiles] = useState<File[]>([])
+  const [savingFiles, setSavingFiles] = useState(false)
 
   useEffect(() => {
     if (!transactionForm.open) return
@@ -27,6 +30,7 @@ export function TransactionForm() {
       paymentMethod: source.paymentMethod, date: source.date, notes: source.notes, merchant: source.merchant,
     } : { ...blank(), ...defaults, accountId: defaults.accountId ?? data.accounts[0]?.id ?? '' })
     setErrors({})
+    setPendingFiles([])
   }, [transactionForm.open, transactionForm.transaction, transactionForm.defaults, data.accounts])
 
   const categories = data.categories.filter((c) =>
@@ -37,8 +41,9 @@ export function TransactionForm() {
     setErrors((prev) => ({ ...prev, [key]: '' }))
   }
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (savingFiles) return
     const next: Record<string, string> = {}
     if (!form.name.trim()) next.name = 'Enter a transaction name'
     if (!Number.isFinite(form.amount) || form.amount <= 0) next.amount = 'Amount must be greater than zero'
@@ -57,8 +62,18 @@ export function TransactionForm() {
       categoryId: form.type === 'transfer' ? null : form.categoryId,
       toAccountId: form.type === 'transfer' ? form.toAccountId : null,
     }
-    if (transactionForm.transaction) updateTransaction(transactionForm.transaction.id, entry)
-    else addTransaction(entry)
+    let targetId = transactionForm.transaction?.id
+    if (targetId) updateTransaction(targetId, entry)
+    else targetId = addTransaction(entry).id
+
+    if (pendingFiles.length) {
+      setSavingFiles(true)
+      for (const file of pendingFiles) {
+        // A rejected file must not block the transaction that is already saved.
+        await addReceipt(targetId, file).catch(() => undefined)
+      }
+      setSavingFiles(false)
+    }
     closeTransactionForm()
   }
 
@@ -70,8 +85,10 @@ export function TransactionForm() {
       subtitle="Changes appear instantly across your dashboard and reports."
       width="max-w-2xl"
       footer={<>
-        <Button type="button" variant="outline" onClick={closeTransactionForm}>Cancel</Button>
-        <Button type="submit" form="transaction-form">{transactionForm.transaction ? 'Save changes' : 'Add transaction'}</Button>
+        <Button type="button" variant="outline" onClick={closeTransactionForm} disabled={savingFiles}>Cancel</Button>
+        <Button type="submit" form="transaction-form" disabled={savingFiles}>
+          {savingFiles ? 'Attaching receipts…' : transactionForm.transaction ? 'Save changes' : 'Add transaction'}
+        </Button>
       </>}
     >
       <form id="transaction-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
@@ -129,6 +146,11 @@ export function TransactionForm() {
         <Field label="Notes" className="sm:col-span-2">
           <Textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Optional details" />
         </Field>
+        {transactionForm.transaction ? (
+          <ReceiptsField transactionId={transactionForm.transaction.id} />
+        ) : (
+          <PendingReceipts files={pendingFiles} onChange={setPendingFiles} />
+        )}
         {form.type === 'transfer' ? <p className="sm:col-span-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">Transfers move money between accounts and are excluded from income, expenses, profit and cash flow.</p> : null}
       </form>
     </Modal>
