@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { CheckCircle2, Cloud, Database, Download, HardDrive, LogOut, RotateCcw, Smartphone, Trash2, Upload } from 'lucide-react'
+import { CheckCircle2, Cloud, Database, Download, HardDrive, KeyRound, LogOut, RotateCcw, Smartphone, Trash2, Upload } from 'lucide-react'
 import { useApp } from '../context/AppDataContext'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
 import { supabaseConfigured } from '../lib/repository'
@@ -9,10 +9,15 @@ import { Button, Card, Field, Input, PageHeader, Select } from '../components/ui
 const currencies = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD']
 
 export function SettingsPage() {
-  const { data, updateSettings, clearDemoData, resetAll, replaceAll, requestConfirm, repositoryName, notify, user, signOut } = useApp()
+  const { data, updateSettings, clearDemoData, resetAll, replaceAll, requestConfirm, repositoryName, notify, user, signOut, updatePassword } = useApp()
   const { canInstall, installed, isIOS, install } = useInstallPrompt()
   const [businessName, setBusinessName] = useState(data.businessName)
   const [currency, setCurrency] = useState(data.currency)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordBusy, setPasswordBusy] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordUpdated, setPasswordUpdated] = useState(false)
 
   useEffect(() => {
     setBusinessName(data.businessName)
@@ -22,6 +27,28 @@ export function SettingsPage() {
   const save = (e: FormEvent) => {
     e.preventDefault()
     updateSettings({ businessName: businessName.trim() || 'Forge Media', currency })
+  }
+
+  const changePassword = async (event: FormEvent) => {
+    event.preventDefault()
+    setPasswordError('')
+    if (newPassword.length < 12) {
+      setPasswordError('Use at least 12 characters.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('The passwords do not match.')
+      return
+    }
+    setPasswordBusy(true)
+    const result = await updatePassword(newPassword)
+    setPasswordBusy(false)
+    if (result.error) setPasswordError(result.error)
+    else {
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordUpdated(true)
+    }
   }
 
   const exportBackup = () => {
@@ -100,6 +127,30 @@ export function SettingsPage() {
             </div>
           ) : (
             <p className="text-sm text-ink-2">Sign in to sync this workspace.</p>
+          )}
+        </Card>
+
+        <Card className="p-6">
+          <h3 className="font-semibold text-ink">Password</h3>
+          <p className="mb-5 text-xs text-ink-3">Change your account password.</p>
+          {passwordUpdated ? (
+            <div className="space-y-4">
+              <p role="status" className="rounded-lg border border-moss/25 bg-moss-soft px-3 py-2 text-xs leading-relaxed text-moss">Password updated successfully.</p>
+              <Button variant="outline" size="sm" onClick={() => setPasswordUpdated(false)}>Change another password</Button>
+            </div>
+          ) : (
+            <form onSubmit={changePassword} className="space-y-4">
+              <Field label="New password">
+                <Input type="password" autoComplete="new-password" minLength={12} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required autoFocus />
+              </Field>
+              <Field label="Confirm new password">
+                <Input type="password" autoComplete="new-password" minLength={12} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+              </Field>
+              {passwordError ? <p role="alert" className="rounded-lg bg-stamp-soft px-3 py-2 text-xs leading-relaxed text-stamp">{passwordError}</p> : null}
+              <Button type="submit" className="w-full" disabled={passwordBusy}>
+                <KeyRound size={15} />{passwordBusy ? 'Updating password…' : 'Update password'}
+              </Button>
+            </form>
           )}
         </Card>
 
