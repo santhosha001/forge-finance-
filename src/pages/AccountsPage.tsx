@@ -57,7 +57,7 @@ export function AccountsPage() {
         <Button variant="outline" onClick={openTransfer} disabled={data.accounts.length < 2}><ArrowLeftRight size={16} /> Transfer</Button>
         <Button onClick={startCreate}><Plus size={16} /> New account</Button>
       </>} />
-      <Card className="mb-5 flex items-center justify-between p-5"><div><p className="text-xs text-slate-500">Balance across all accounts</p><p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{formatMoney(total, data.currency)}</p></div><Badge tone="blue">{data.accounts.length} accounts</Badge></Card>
+      <Card className="mb-5 flex items-center justify-between p-5"><div><p className="text-xs text-ink-3">Balance across all accounts</p><p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{formatMoney(total, data.currency)}</p></div><Badge tone="blue">{data.accounts.length} accounts</Badge></Card>
 
       {data.accounts.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -65,20 +65,20 @@ export function AccountsPage() {
             const Icon = typeIcons[a.type]
             const balance = balances.get(a.id) ?? 0
             return (
-              <Card key={a.id} className="p-5 transition-shadow hover:shadow-md">
+              <Card key={a.id} className="p-5 transition-shadow">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${a.scope === 'business' ? 'bg-violet-50 text-violet-600' : 'bg-blue-50 text-blue-600'}`}><Icon size={19} /></div>
-                    <div><p className="font-semibold text-slate-800">{a.name}</p><p className="text-xs capitalize text-slate-400">{a.type.replace('_', ' ')}</p></div>
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${a.scope === 'business' ? 'bg-ink/[0.05] text-ink' : 'bg-stamp-soft text-stamp'}`}><Icon size={19} /></div>
+                    <div><p className="font-semibold text-ink">{a.name}</p><p className="text-xs capitalize text-ink-3">{a.type.replace('_', ' ')}</p></div>
                   </div>
                   <div className="flex gap-0.5">
                     <IconButton label={`Edit ${a.name}`} onClick={() => startEdit(a)}><Pencil size={15} /></IconButton>
-                    <IconButton label={`Delete ${a.name}`} className="hover:!bg-rose-50 hover:!text-rose-600" onClick={() => requestConfirm(`Delete account “${a.name}”? Its transactions will also be removed.`, () => deleteAccount(a.id))}><Trash2 size={15} /></IconButton>
+                    <IconButton label={`Delete ${a.name}`} className="hover:!bg-stamp-soft hover:!text-stamp" onClick={() => requestConfirm(`Delete account “${a.name}”? Its transactions will also be removed.`, () => deleteAccount(a.id))}><Trash2 size={15} /></IconButton>
                   </div>
                 </div>
-                <p className={`mt-5 text-2xl font-semibold tabular-nums ${balance < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{formatMoney(balance, data.currency)}</p>
-                <p className="mt-1 text-xs text-slate-400">Opening {formatMoney(a.openingBalance, data.currency)}</p>
-                {a.description ? <p className="mt-3 line-clamp-2 text-xs text-slate-500">{a.description}</p> : null}
+                <p className={`mt-5 text-2xl font-semibold tabular-nums ${balance < 0 ? 'text-stamp' : 'text-ink'}`}>{formatMoney(balance, data.currency)}</p>
+                <p className="mt-1 text-xs text-ink-3">Opening {formatMoney(a.openingBalance, data.currency)}</p>
+                {a.description ? <p className="mt-3 line-clamp-2 text-xs text-ink-3">{a.description}</p> : null}
                 <div className="mt-4 flex gap-2"><Badge tone={a.scope === 'business' ? 'violet' : 'slate'}>{a.scope}</Badge>{a.isDemo ? <Badge>demo</Badge> : null}</div>
               </Card>
             )
@@ -112,7 +112,7 @@ export function AccountsPage() {
             <Field label="Scope"><Select value={transferForm.scope} onChange={(e) => setTransferForm({ ...transferForm, scope: e.target.value as Scope })}><option value="personal">Personal</option><option value="business">Business</option></Select></Field>
             <Field label="Reference"><Input value={transferForm.name} onChange={(e) => setTransferForm({ ...transferForm, name: e.target.value })} placeholder="Optional" /></Field>
           </div>
-          {transferError ? <p className="text-xs text-rose-600">{transferError}</p> : null}
+          {transferError ? <p className="text-xs text-stamp">{transferError}</p> : null}
           <Field label="Notes"><Textarea value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} placeholder="Optional" /></Field>
         </form>
       </Modal>

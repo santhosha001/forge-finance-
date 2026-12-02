@@ -21,10 +21,10 @@ export function DateRangeControl({ range, onChange }: { range: DateRange; onChan
       {range.preset === 'custom' ? (
         <>
           <Input type="date" value={range.start} onChange={(e) => onChange({ ...range, start: e.target.value })} className="h-9 w-auto py-1 text-xs" aria-label="Start date" />
-          <span className="text-xs text-slate-400">to</span>
+          <span className="text-xs text-ink-3">to</span>
           <Input type="date" value={range.end} onChange={(e) => onChange({ ...range, end: e.target.value })} className="h-9 w-auto py-1 text-xs" aria-label="End date" />
         </>
-      ) : <span className="hidden text-xs text-slate-400 md:inline">{range.start === '0000-01-01' ? 'All dates' : `${range.start} → ${range.end}`}</span>}
+      ) : <span className="hidden text-xs text-ink-3 md:inline">{range.start === '0000-01-01' ? 'All dates' : `${range.start} → ${range.end}`}</span>}
     </div>
   )
 }

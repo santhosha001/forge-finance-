@@ -41,28 +41,28 @@ export function RecurringPage() {
     <div className="animate-fade">
       <PageHeader title="Recurring transactions" description="Automate regular income and expenses with daily, weekly, monthly or yearly schedules." actions={<Button onClick={startCreate}><Plus size={16} /> New rule</Button>} />
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
-        <Card className="p-5"><p className="text-xs text-slate-500">Active rules</p><p className="mt-1 text-2xl font-semibold tabular-nums">{data.recurring.filter((r) => r.isActive).length}</p></Card>
-        <Card className="p-5"><p className="text-xs text-slate-500">Monthly income (monthly rules)</p><p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-600">{formatMoney(monthlyIncome, data.currency)}</p></Card>
-        <Card className="p-5"><p className="text-xs text-slate-500">Monthly expenses (monthly rules)</p><p className="mt-1 text-2xl font-semibold tabular-nums text-rose-600">{formatMoney(monthlyExpense, data.currency)}</p></Card>
+        <Card className="p-5"><p className="text-xs text-ink-3">Active rules</p><p className="mt-1 text-2xl font-semibold tabular-nums">{data.recurring.filter((r) => r.isActive).length}</p></Card>
+        <Card className="p-5"><p className="text-xs text-ink-3">Monthly income (monthly rules)</p><p className="mt-1 text-2xl font-semibold tabular-nums text-moss">{formatMoney(monthlyIncome, data.currency)}</p></Card>
+        <Card className="p-5"><p className="text-xs text-ink-3">Monthly expenses (monthly rules)</p><p className="mt-1 text-2xl font-semibold tabular-nums text-stamp">{formatMoney(monthlyExpense, data.currency)}</p></Card>
       </div>
 
       {data.recurring.length ? (
         <Card className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
-            <thead><tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-500"><th className="px-5 py-3">Name</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Frequency</th><th className="px-5 py-3">Next run</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">
+            <thead><tr className="border-b border-rule text-[11px] text-ink-3"><th className="px-5 py-3">Name</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Frequency</th><th className="px-5 py-3">Next run</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
+            <tbody className="divide-y divide-rule">
               {data.recurring.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3"><p className="font-medium text-slate-800">{r.name}</p><p className="text-xs text-slate-400">{data.accounts.find((a) => a.id === r.accountId)?.name ?? '—'}{r.notes ? ` · ${r.notes}` : ''}</p></td>
+                <tr key={r.id} className="hover:bg-paper/70">
+                  <td className="px-5 py-3"><p className="font-medium text-ink">{r.name}</p><p className="text-xs text-ink-3">{data.accounts.find((a) => a.id === r.accountId)?.name ?? '—'}{r.notes ? ` · ${r.notes}` : ''}</p></td>
                   <td className="px-5 py-3"><div className="flex gap-1"><Badge tone={r.type === 'income' ? 'green' : 'rose'}>{r.type}</Badge><Badge tone={r.scope === 'business' ? 'violet' : 'slate'}>{r.scope}</Badge></div></td>
                   <td className="px-5 py-3 font-semibold tabular-nums">{formatMoney(r.amount, data.currency)}</td>
-                  <td className="px-5 py-3 capitalize text-slate-600">{r.frequency}</td>
-                  <td className="px-5 py-3 text-slate-600">{formatDate(r.nextRunDate)}</td>
-                  <td className="px-5 py-3"><button onClick={() => toggleRecurring(r.id)} className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${r.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{r.isActive ? 'Active' : 'Paused'}</button></td>
+                  <td className="px-5 py-3 capitalize text-ink-2">{r.frequency}</td>
+                  <td className="px-5 py-3 text-ink-2">{formatDate(r.nextRunDate)}</td>
+                  <td className="px-5 py-3"><button onClick={() => toggleRecurring(r.id)} className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${r.isActive ? 'bg-moss-soft text-moss' : 'bg-ink/[0.05] text-ink-3'}`}>{r.isActive ? 'Active' : 'Paused'}</button></td>
                   <td className="px-5 py-3"><div className="flex justify-end gap-0.5">
                     <IconButton label={`Post ${r.name} now`} title="Post now and advance next run date" onClick={() => requestConfirm(`Post “${r.name}” as a ${r.type} transaction dated ${r.nextRunDate}?`, () => postRecurring(r.id))}><Play size={15} /></IconButton>
                     <IconButton label={`Edit ${r.name}`} onClick={() => startEdit(r)}><Pencil size={15} /></IconButton>
-                    <IconButton label={`Delete ${r.name}`} className="hover:!bg-rose-50 hover:!text-rose-600" onClick={() => requestConfirm(`Delete recurring rule “${r.name}”?`, () => deleteRecurring(r.id))}><Trash2 size={15} /></IconButton>
+                    <IconButton label={`Delete ${r.name}`} className="hover:!bg-stamp-soft hover:!text-stamp" onClick={() => requestConfirm(`Delete recurring rule “${r.name}”?`, () => deleteRecurring(r.id))}><Trash2 size={15} /></IconButton>
                   </div></td>
                 </tr>
               ))}

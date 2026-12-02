@@ -1,8 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart,
-  Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
-} from 'recharts'
+import { useMemo, useState } from 'react'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
 import { Download, FileSpreadsheet } from 'lucide-react'
 import { useApp } from '../context/AppDataContext'
@@ -10,9 +7,23 @@ import { buildSummary, expenseBreakdown, filterTransactions, monthlySeries } fro
 import { csvEscape, formatMoney, getDateRange, monthsBetween, todayISO } from '../lib/format'
 import type { DateRange } from '../types'
 import { DateRangeControl } from '../components/DateRangeControl'
-import { Button, Card, PageHeader } from '../components/ui'
+import { AnimatedMoney, Button, Card, PageHeader } from '../components/ui'
 
-const axis = { fontSize: 11, fill: '#94a3b8' }
+const axis = { fontSize: 11, fill: '#7b7266' }
+const RULE = '#e4ddd1'
+const MOSS = '#4a6b4f'
+const STAMP = '#a8442c'
+const INK = '#1f1b16'
+
+function topClients(transactions: ReturnType<typeof filterTransactions>, count: number) {
+  const map = new Map<string, number>()
+  transactions.forEach((t) => {
+    if (t.type !== 'income' || t.paymentMethod === 'Pending') return
+    const key = t.merchant.trim() || t.name.trim() || 'Unnamed'
+    map.set(key, (map.get(key) ?? 0) + t.amount)
+  })
+  return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, count).map(([name, value]) => ({ name, value }))
+}
 
 export function ReportsPage() {
   const { data, notify } = useApp()
@@ -22,10 +33,16 @@ export function ReportsPage() {
   const months = range.preset === 'all' ? undefined : monthsBetween(range.start, range.end)
   const series = useMemo(() => monthlySeries(scoped, months?.length || 12, undefined, months), [scoped, months?.length])
   const breakdown = useMemo(() => expenseBreakdown(scoped, data.categories), [scoped, data.categories])
+  const clients = useMemo(() => topClients(scoped, 8), [scoped])
 
   const tooltip = ({ active, payload, label }: TooltipContentProps) => {
     if (!active || !payload?.length) return null
-    return <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg"><p className="mb-1 font-semibold text-slate-700">{String(label ?? '')}</p>{payload.map((p, i) => <p key={i} className="flex items-center gap-2 text-slate-600"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} />{String(p.name ?? '')}: <b>{formatMoney(Number(p.value ?? 0), data.currency)}</b></p>)}</div>
+    return (
+      <div className="rounded-md border border-rule-strong bg-sheet px-2.5 py-1.5 text-[11px]">
+        <p className="mb-1 font-medium text-ink">{String(label ?? '')}</p>
+        {payload.map((p, i) => <p key={i} className="flex items-center gap-1.5 text-ink-2"><span className="h-1.5 w-1.5 rounded-full" style={{ background: p.color }} />{String(p.name ?? '')}: <b className="mono text-ink">{formatMoney(Number(p.value ?? 0), data.currency)}</b></p>)}
+      </div>
+    )
   }
 
   const download = (filename: string, rows: string[][]) => {
@@ -42,50 +59,126 @@ export function ReportsPage() {
   const exportReport = () => download(`forge-report-${todayISO()}.csv`, [
     ['Forge Finance report'], ['Period', range.start, range.end], [],
     ['Metric', 'Amount'],
-    ['Total income', String(summary.totalIncome)], ['Total expenses', String(summary.totalExpenses)],
-    ['Net savings', String(summary.netSavings)], ['Business profit', String(summary.businessProfit)],
+    ['Total income', String(summary.totalIncome)], ['Received', String(summary.incomeReceived)],
+    ['Total expenses', String(summary.totalExpenses)], ['Net', String(summary.netSavings)],
+    ['Business profit', String(summary.businessProfit)],
     ['Business income', String(summary.businessIncome)], ['Business expenses', String(summary.businessExpenses)],
     ['Personal income', String(summary.personalIncome)], ['Personal expenses', String(summary.personalExpenses)],
     ['Outstanding payments', String(summary.outstandingPayments)], [],
-    ['Month', 'Income', 'Expenses', 'Net savings', 'Business profit', 'Personal expenses', 'Cumulative cash'],
-    ...series.map((s) => [s.month, String(s.income), String(s.expenses), String(s.net), String(s.businessProfit), String(s.personalExpenses), String(s.cumulative)]),
+    ['Month', 'Income', 'Received', 'Expenses', 'Net savings', 'Business profit', 'Personal expenses', 'Cumulative cash'],
+    ...series.map((s) => [s.month, String(s.income), String(s.received), String(s.expenses), String(s.net), String(s.businessProfit), String(s.personalExpenses), String(s.cumulative)]),
     [], ['Category', 'Amount'], ...breakdown.map((b) => [b.name, String(b.value)]),
   ])
 
   const exportTransactions = () => download(`forge-report-transactions-${todayISO()}.csv`, [
-    ['Date', 'Name', 'Type', 'Scope', 'Category', 'Account', 'Amount', 'Merchant', 'Notes'],
-    ...scoped.map((t) => [t.date, t.name, t.type, t.scope, data.categories.find((c) => c.id === t.categoryId)?.name ?? '', data.accounts.find((a) => a.id === t.accountId)?.name ?? '', String(t.amount), t.merchant, t.notes]),
+    ['Date', 'Name', 'Type', 'Scope', 'Category', 'Account', 'Amount', 'Client / paid to', 'Payment', 'Notes'],
+    ...scoped.map((t) => [t.date, t.name, t.type, t.scope, data.categories.find((c) => c.id === t.categoryId)?.name ?? '', data.accounts.find((a) => a.id === t.accountId)?.name ?? '', String(t.amount), t.merchant, t.paymentMethod, t.notes]),
   ])
 
-  const chartCard = (title: string, subtitle: string, children: ReactNode) => (
-    <Card className="p-5"><h3 className="font-semibold text-slate-900">{title}</h3><p className="mb-4 text-xs text-slate-500">{subtitle}</p><div className="h-60">{children}</div></Card>
-  )
-
   return (
-    <div className="animate-fade">
-      <PageHeader title="Reports & Analytics" description="Analyse performance across both sides of your financial life." actions={<>
-        <DateRangeControl range={range} onChange={setRange} />
-        <Button variant="outline" onClick={exportTransactions} disabled={!scoped.length}><Download size={15} /> Entries</Button>
-        <Button onClick={exportReport}><FileSpreadsheet size={15} /> Export report</Button>
-      </>} />
+    <div className="animate-page">
+      <PageHeader
+        title="Reports"
+        eyebrow="Analysis"
+        description="What clients billed, what they paid, and where the money went."
+        actions={<>
+          <DateRangeControl range={range} onChange={setRange} />
+          <Button variant="outline" onClick={exportTransactions} disabled={!scoped.length}><Download size={14} /> Entries</Button>
+          <Button onClick={exportReport}><FileSpreadsheet size={14} /> Export report</Button>
+        </>}
+      />
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="p-5"><p className="text-xs text-slate-500">Net savings</p><p className="mt-1 text-xl font-semibold tabular-nums text-emerald-600">{formatMoney(summary.netSavings, data.currency)}</p></Card>
-        <Card className="p-5"><p className="text-xs text-slate-500">Business profit</p><p className="mt-1 text-xl font-semibold tabular-nums">{formatMoney(summary.businessProfit, data.currency)}</p></Card>
-        <Card className="p-5"><p className="text-xs text-slate-500">Personal expenses</p><p className="mt-1 text-xl font-semibold tabular-nums text-rose-600">{formatMoney(summary.personalExpenses, data.currency)}</p></Card>
-        <Card className="p-5"><p className="text-xs text-slate-500">Outstanding payments</p><p className="mt-1 text-xl font-semibold tabular-nums text-amber-600">{formatMoney(summary.outstandingPayments, data.currency)}</p></Card>
+      <div className="stagger mb-4 grid grid-cols-2 divide-x divide-rule divide-y divide-rule overflow-hidden rounded-[8px] border border-rule bg-sheet lg:grid-cols-4 lg:divide-y-0">
+        <Cardless label="Received" value={summary.incomeReceived} hint="from clients & others" currency={data.currency} />
+        <Cardless label="Billed" value={summary.totalIncome} hint={`${formatMoney(summary.outstandingPayments, data.currency, true)} awaiting`} currency={data.currency} />
+        <Cardless label="Paid out" value={summary.totalExpenses} hint="expenses in range" currency={data.currency} />
+        <Cardless label="Net cash" value={summary.incomeReceived - summary.totalExpenses} hint="received − paid out" currency={data.currency} />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        {chartCard('Monthly income', 'Income received per month', <ResponsiveContainer width="100%" height="100%"><BarChart data={series}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" /><XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} /><YAxis tick={axis} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} /><Tooltip content={tooltip} /><Bar dataKey="income" name="Income" fill="#22c55e" radius={[4, 4, 0, 0]} maxBarSize={26} /></BarChart></ResponsiveContainer>)}
-        {chartCard('Monthly expenses', 'Expenses paid per month', <ResponsiveContainer width="100%" height="100%"><BarChart data={series}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" /><XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} /><YAxis tick={axis} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} /><Tooltip content={tooltip} /><Bar dataKey="expenses" name="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={26} /></BarChart></ResponsiveContainer>)}
-        {chartCard('Net savings', 'Income minus expenses', <ResponsiveContainer width="100%" height="100%"><LineChart data={series}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" /><XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} /><YAxis tick={axis} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} /><Tooltip content={tooltip} /><Line type="monotone" dataKey="net" name="Net savings" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} /></LineChart></ResponsiveContainer>)}
-        {chartCard('Business profit', 'Business income minus business expenses', <ResponsiveContainer width="100%" height="100%"><LineChart data={series}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" /><XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} /><YAxis tick={axis} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} /><Tooltip content={tooltip} /><Line type="monotone" dataKey="businessProfit" name="Business profit" stroke="#8b5cf6" strokeWidth={2} dot={{ r: 3 }} /></LineChart></ResponsiveContainer>)}
-        {chartCard('Cash flow', 'Cumulative net cash position', <ResponsiveContainer width="100%" height="100%"><AreaChart data={series}><defs><linearGradient id="reportFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#2563eb" stopOpacity={0.3} /><stop offset="100%" stopColor="#2563eb" stopOpacity={0} /></linearGradient></defs><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" /><XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} /><YAxis tick={axis} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} /><Tooltip content={tooltip} /><Area type="monotone" dataKey="cumulative" name="Cash flow" stroke="#2563eb" strokeWidth={2} fill="url(#reportFill)" /></AreaChart></ResponsiveContainer>)}
-        {chartCard('Personal expenses', 'Personal spending over time', <ResponsiveContainer width="100%" height="100%"><AreaChart data={series}><defs><linearGradient id="personalFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f97316" stopOpacity={0.28} /><stop offset="100%" stopColor="#f97316" stopOpacity={0} /></linearGradient></defs><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" /><XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} /><YAxis tick={axis} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} /><Tooltip content={tooltip} /><Area type="monotone" dataKey="personalExpenses" name="Personal expenses" stroke="#f97316" strokeWidth={2} fill="url(#personalFill)" /></AreaChart></ResponsiveContainer>)}
-        {chartCard('Category breakdown', 'Expenses grouped by category', breakdown.length ? <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={breakdown.slice(0, 8)} dataKey="value" nameKey="name" innerRadius={50} outerRadius={82} paddingAngle={2} stroke="none">{breakdown.slice(0, 8).map((b) => <Cell key={b.name} fill={b.color} />)}</Pie><Tooltip content={tooltip} /><Legend iconType="circle" wrapperStyle={{ fontSize: 10 }} /></PieChart></ResponsiveContainer> : <div className="flex h-full items-center justify-center text-sm text-slate-400">No expenses in this period</div>)}
-        {chartCard('Income & spending trends', 'Side-by-side comparison', <ResponsiveContainer width="100%" height="100%"><LineChart data={series}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" /><XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} /><YAxis tick={axis} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} /><Tooltip content={tooltip} /><Legend iconType="circle" wrapperStyle={{ fontSize: 10 }} /><Line type="monotone" dataKey="income" name="Income" stroke="#22c55e" strokeWidth={2} dot={false} /><Line type="monotone" dataKey="expenses" name="Expenses" stroke="#f43f5e" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer>)}
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card className="p-4">
+          <div className="mb-3"><h3 className="text-[12px] font-semibold text-ink">Payments in vs out</h3><p className="text-[10.5px] text-ink-3">Per month · received basis</p></div>
+          <div className="h-[220px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={series} barGap={3}>
+                <CartesianGrid stroke={RULE} vertical={false} />
+                <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} />
+                <YAxis tick={axis} tickLine={false} axisLine={false} width={54} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} />
+                <Tooltip content={tooltip} cursor={{ fill: 'rgba(31,27,22,0.04)' }} />
+                <Bar dataKey="received" name="Received" fill={MOSS} radius={[2, 2, 0, 0]} maxBarSize={18} animationDuration={700} />
+                <Bar dataKey="expenses" name="Paid out" fill={STAMP} radius={[2, 2, 0, 0]} maxBarSize={18} animationDuration={700} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card className="p-4">
+          <div className="mb-3"><h3 className="text-[12px] font-semibold text-ink">Cash position</h3><p className="text-[10.5px] text-ink-3">Cumulative, received − paid out</p></div>
+          <div className="h-[220px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={series}>
+                <CartesianGrid stroke={RULE} vertical={false} />
+                <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} />
+                <YAxis tick={axis} tickLine={false} axisLine={false} width={54} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} />
+                <Tooltip content={tooltip} cursor={{ fill: 'rgba(31,27,22,0.04)' }} />
+                <Bar dataKey="cumulative" name="Cumulative cash" fill={INK} radius={[2, 2, 0, 0]} maxBarSize={18} animationDuration={700} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        {/* Where it went — ranked bars, not a pie */}
+        <Card className="p-4">
+          <div className="mb-3"><h3 className="text-[12px] font-semibold text-ink">Where it went</h3><p className="text-[10.5px] text-ink-3">Expense categories, ranked</p></div>
+          {breakdown.length ? (
+            <div className="space-y-2.5">
+              {breakdown.slice(0, 8).map((b) => {
+                const max = breakdown[0]?.value ?? 1
+                return (
+                  <div key={b.name}>
+                    <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
+                      <span className="min-w-0 truncate text-ink-2">{b.name}</span>
+                      <span className="mono shrink-0 text-[11px] text-ink">{formatMoney(b.value, data.currency)}</span>
+                    </div>
+                    <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-ink/[0.07]"><div className="animate-bar h-full rounded-full bg-stamp" style={{ width: `${Math.max(3, Math.round((b.value / max) * 100))}%` }} /></div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : <p className="py-10 text-center text-[12px] text-ink-3">No expenses in this period</p>}
+        </Card>
+
+        {/* Top clients */}
+        <Card className="p-4">
+          <div className="mb-3"><h3 className="text-[12px] font-semibold text-ink">Top clients</h3><p className="text-[10.5px] text-ink-3">Payments received, ranked</p></div>
+          {clients.length ? (
+            <div className="space-y-2.5">
+              {clients.map((c) => {
+                const max = clients[0]?.value ?? 1
+                return (
+                  <div key={c.name}>
+                    <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
+                      <span className="min-w-0 truncate text-ink-2">{c.name}</span>
+                      <span className="mono shrink-0 text-[11px] text-ink">{formatMoney(c.value, data.currency)}</span>
+                    </div>
+                    <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-ink/[0.07]"><div className="animate-bar h-full rounded-full bg-moss" style={{ width: `${Math.max(3, Math.round((c.value / max) * 100))}%` }} /></div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : <p className="py-10 text-center text-[12px] text-ink-3">No payments received in this period</p>}
+        </Card>
       </div>
+    </div>
+  )
+}
+
+function Cardless({ label, value, hint, currency }: { label: string; value: number; hint?: string; currency: string }) {
+  return (
+    <div className="px-4 py-3.5">
+      <p className="text-[11px] text-ink-3">{label}</p>
+      <p className="mt-1.5 text-[17px] font-medium tracking-[-0.01em] text-ink"><AnimatedMoney value={value} currency={currency} /></p>
+      {hint ? <p className="mt-1 text-[10.5px] text-ink-3">{hint}</p> : null}
     </div>
   )
 }

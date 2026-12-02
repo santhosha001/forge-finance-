@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeftRight, LockKeyhole } from 'lucide-react'
+import { LockKeyhole } from 'lucide-react'
 import { useApp } from '../context/AppDataContext'
 import { Button, Field, Input } from './ui'
 
@@ -21,22 +21,19 @@ export function AuthScreen() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-paper px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <ArrowLeftRight size={19} strokeWidth={2.5} />
-          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-ink text-paper"><LedgerMark /></span>
           <div className="leading-tight">
-            <p className="text-sm font-bold tracking-[0.14em] text-slate-900">FORGE</p>
-            <p className="text-[11px] tracking-[0.12em] text-slate-500">FINANCE</p>
+            <p className="text-[13px] font-semibold tracking-[-0.01em] text-ink">Forge <span className="font-normal text-ink-3">Finance</span></p>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="rounded-lg border border-rule bg-sheet p-6">
           <div className="mb-5">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">Sign in</h1>
-            <p className="mt-1 text-sm text-slate-500">Your ledger is private to this account.</p>
+            <h1 className="text-xl font-semibold tracking-tight text-ink">Sign in</h1>
+            <p className="mt-1 text-sm text-ink-3">Your ledger is private to this account.</p>
           </div>
 
           <form onSubmit={submit} className="space-y-4">
@@ -59,13 +56,13 @@ export function AuthScreen() {
                 required
               />
             </Field>
-            {error ? <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-700">{error}</p> : null}
+            {error ? <p role="alert" className="rounded-lg bg-stamp-soft px-3 py-2 text-xs leading-relaxed text-stamp">{error}</p> : null}
             <Button type="submit" className="w-full" disabled={busy}>
               <LockKeyhole size={15} /> {busy ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
 
-          <p className="mt-5 border-t border-slate-100 pt-4 text-xs leading-relaxed text-slate-500">
+          <p className="mt-5 border-t border-rule pt-4 text-xs leading-relaxed text-ink-3">
             Access is by invitation only. Ask the workspace owner to create your account.
           </p>
         </div>
@@ -76,11 +73,17 @@ export function AuthScreen() {
 
 export function WorkspaceSplash() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-50 text-slate-500">
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-white">
-        <ArrowLeftRight size={20} strokeWidth={2.5} />
-      </div>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-paper text-ink-3">
+      <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-ink text-paper"><LedgerMark /></span>
       <p className="text-sm">Opening your workspace…</p>
     </div>
+  )
+}
+
+function LedgerMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <path d="M3 5.5h12M3 9h12M3 12.5h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
   )
 }

@@ -12,6 +12,8 @@
     "test:mobile": "node scripts/mobile-smoke.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
     "@supabase/supabase-js": "^2.57.4",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.544.0",

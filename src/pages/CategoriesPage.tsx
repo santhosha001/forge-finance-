@@ -43,7 +43,7 @@ export function CategoriesPage() {
       <PageHeader title="Categories" description="Organise transactions with your own business and personal categories." actions={<Button onClick={startCreate}><Plus size={16} /> New category</Button>} />
       <Card className="mb-5 p-4">
         <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input className="pl-9" placeholder="Search categories" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+          <div className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" /><Input className="pl-9" placeholder="Search categories" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
           <Select className="sm:w-44" value={scope} onChange={(e) => setScope(e.target.value as Scope | 'all')}><option value="all">All scopes</option><option value="business">Business</option><option value="personal">Personal</option></Select>
           <Select className="sm:w-44" value={type} onChange={(e) => setType(e.target.value as EntryType | 'all')}><option value="all">All types</option><option value="expense">Expense</option><option value="income">Income</option></Select>
         </div>
@@ -55,15 +55,15 @@ export function CategoriesPage() {
             const Icon = getIcon(c.icon)
             const used = data.transactions.filter((t) => t.categoryId === c.id).length
             return (
-              <Card key={c.id} className="p-5 transition-shadow hover:shadow-md">
+              <Card key={c.id} className="p-5 transition-shadow">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: `${c.color}18`, color: c.color }}><Icon size={19} /></div>
-                    <div><p className="font-semibold text-slate-800">{c.name}</p><p className="text-xs text-slate-400">{used} transaction{used === 1 ? '' : 's'}</p></div>
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ background: `${c.color}18`, color: c.color }}><Icon size={19} /></div>
+                    <div><p className="font-semibold text-ink">{c.name}</p><p className="text-xs text-ink-3">{used} transaction{used === 1 ? '' : 's'}</p></div>
                   </div>
                   <div className="flex gap-0.5">
                     <IconButton label={`Edit ${c.name}`} onClick={() => startEdit(c)}><Pencil size={15} /></IconButton>
-                    <IconButton label={`Delete ${c.name}`} className="hover:!bg-rose-50 hover:!text-rose-600" onClick={() => requestConfirm(`Delete category “${c.name}”? Transactions using it will become uncategorised.`, () => deleteCategory(c.id))}><Trash2 size={15} /></IconButton>
+                    <IconButton label={`Delete ${c.name}`} className="hover:!bg-stamp-soft hover:!text-stamp" onClick={() => requestConfirm(`Delete category “${c.name}”? Transactions using it will become uncategorised.`, () => deleteCategory(c.id))}><Trash2 size={15} /></IconButton>
                   </div>
                 </div>
                 <div className="mt-4 flex gap-2"><Badge tone={c.scope === 'business' ? 'violet' : 'slate'}>{c.scope}</Badge><Badge tone={c.type === 'income' ? 'green' : 'rose'}>{c.type}</Badge>{c.isDemo ? <Badge>demo</Badge> : null}</div>
@@ -82,15 +82,15 @@ export function CategoriesPage() {
           </div>
           <Field label="Colour">
             <div className="flex flex-wrap items-center gap-2">
-              {colors.map((color) => <button type="button" key={color} aria-label={`Choose colour ${color}`} onClick={() => setForm({ ...form, color })} className={`h-7 w-7 rounded-full ring-offset-2 transition ${form.color === color ? 'ring-2 ring-slate-900' : ''}`} style={{ background: color }} />)}
-              <input type="color" aria-label="Custom colour" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className="h-8 w-10 cursor-pointer rounded border border-slate-200 bg-white p-0.5" />
+              {colors.map((color) => <button type="button" key={color} aria-label={`Choose colour ${color}`} onClick={() => setForm({ ...form, color })} className={`h-7 w-7 rounded-full ring-offset-2 transition ${form.color === color ? 'ring-2 ring-ink' : ''}`} style={{ background: color }} />)}
+              <input type="color" aria-label="Custom colour" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className="h-8 w-10 cursor-pointer rounded border border-rule bg-sheet p-0.5" />
             </div>
           </Field>
           <Field label="Icon">
-            <div className="grid max-h-36 grid-cols-8 gap-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2">
+            <div className="grid max-h-36 grid-cols-8 gap-1.5 overflow-y-auto rounded-lg border border-rule p-2">
               {iconNames.map((name) => {
                 const Icon = getIcon(name)
-                return <button type="button" key={name} title={name} aria-label={name} onClick={() => setForm({ ...form, icon: name })} className={`flex h-8 w-8 items-center justify-center rounded-md transition ${form.icon === name ? 'bg-slate-900 text-white' : 'text-slate-500 hover:bg-slate-100'}`}><Icon size={16} /></button>
+                return <button type="button" key={name} title={name} aria-label={name} onClick={() => setForm({ ...form, icon: name })} className={`flex h-8 w-8 items-center justify-center rounded-md transition ${form.icon === name ? 'bg-ink text-white' : 'text-ink-3 hover:bg-ink/[0.05]'}`}><Icon size={16} /></button>
               })}
             </div>
           </Field>

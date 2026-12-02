@@ -28,52 +28,52 @@ try {
   page.on('pageerror', (e) => consoleErrors.push(e.message))
 
   await page.goto(base, { waitUntil: 'networkidle' })
-  await page.getByText('Financial overview').waitFor()
+  await page.getByText('Cash on hand', { exact: true }).first().waitFor()
 
   await check('dashboard renders summary cards and charts', async () => {
-    assert(await page.getByText('Total balance').count() > 0, 'missing total balance')
-    assert(await page.locator('svg.recharts-surface').count() >= 4, 'missing charts')
+    assert(await page.getByText('Cash on hand', { exact: true }).count() > 0, 'missing total balance')
+    assert(await page.locator('svg.recharts-surface').count() >= 1, 'missing charts')
     assert(await page.getByText('Demo workspace.').count() > 0, 'missing demo banner')
   })
 
   let incomeBefore
   await check('date filter changes dashboard totals', async () => {
-    const cards = page.locator('div').filter({ hasText: /^Total income/ })
-    incomeBefore = await page.getByText('Total income').locator('..').locator('..').innerText()
+    const cards = page.locator('div').filter({ hasText: /^Received in range/ })
+    incomeBefore = await page.getByText('Received in range').locator('..').innerText()
     await page.locator('select').first().selectOption('lastMonth')
-    const incomeAfter = await page.getByText('Total income').locator('..').locator('..').innerText()
+    const incomeAfter = await page.getByText('Received in range').locator('..').innerText()
     assert(incomeBefore !== incomeAfter, `totals unchanged: ${incomeBefore}`)
     await page.locator('select').first().selectOption('month')
     void cards
   })
 
   await check('quick add creates a transaction and survives reload', async () => {
-    await page.getByRole('button', { name: 'Quick Add' }).first().click()
+    await page.getByRole('button', { name: 'Add entry' }).first().click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Transaction name').fill('Smoke Test Entry')
+    await dialog.getByLabel('Entry name').fill('Smoke Test Entry')
     await dialog.getByLabel('Amount').fill('1234')
     await dialog.getByLabel('Category').selectOption({ index: 1 })
-    await dialog.getByRole('button', { name: 'Add transaction' }).click()
+    await dialog.getByRole('button', { name: 'Add entry' }).click()
     await page.getByText('Transaction added').waitFor()
     assert(await page.getByText('Smoke Test Entry').count() > 0, 'new row not visible')
     await page.reload({ waitUntil: 'networkidle' })
-    await page.getByText('Financial overview').waitFor()
+    await page.getByText('Cash on hand', { exact: true }).first().waitFor()
     assert(await page.getByText('Smoke Test Entry').count() > 0, 'new row not persisted')
   })
 
   await check('transaction search, edit and delete work', async () => {
-    await page.getByRole('button', { name: 'Transactions', exact: true }).click()
+    await page.getByRole('navigation').getByRole('button', { name: 'All entries', exact: true }).first().click()
     await page.getByPlaceholder('Name, merchant, notes').fill('Smoke Test Entry')
     const row = page.getByRole('row').filter({ hasText: 'Smoke Test Entry' })
     await row.waitFor()
     assert(await row.count() === 1, 'search returned unexpected rows')
-    await row.getByRole('button', { name: 'Edit transaction' }).click()
+    await row.getByRole('button', { name: 'Edit entry' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Amount').fill('4321')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
     await page.getByText('Transaction updated').waitFor()
     assert((await row.innerText()).includes('4,321'), 'edited amount not shown')
-    await row.getByRole('button', { name: 'Delete transaction' }).click()
+    await row.getByRole('button', { name: 'Delete entry' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
     await page.getByText('Transaction deleted').waitFor()
     assert(await page.getByText('Smoke Test Entry').count() === 0, 'deleted row still visible')
@@ -130,7 +130,7 @@ try {
   })
 
   await check('recurring rule creation and posting work', async () => {
-    await page.getByRole('button', { name: 'Recurring Transactions' }).click()
+    await page.getByRole('button', { name: 'Recurring', exact: true }).click()
     await page.getByRole('button', { name: 'New rule' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Name').fill('Smoke Recurring')
@@ -142,10 +142,10 @@ try {
     await page.getByText('Recurring entry posted').waitFor()
   })
 
-  await check('reports render all charts and export CSV', async () => {
-    await page.getByRole('button', { name: 'Reports & Analytics' }).click()
-    await page.getByText('Category breakdown').waitFor()
-    assert(await page.locator('svg.recharts-surface').count() >= 9, 'missing report charts')
+  await check('reports render charts and export CSV', async () => {
+    await page.getByRole('navigation').getByRole('button', { name: 'Reports', exact: true }).first().click()
+    await page.getByText('Where it went').waitFor()
+    assert(await page.locator('svg.recharts-surface').count() >= 2, 'missing report charts')
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Export report' }).click()
     const download = await downloadPromise
@@ -157,8 +157,8 @@ try {
     await page.getByLabel('Display currency').selectOption('USD')
     await page.getByRole('button', { name: 'Save settings' }).click()
     await page.getByText('Settings saved').waitFor()
-    await page.getByRole('button', { name: 'Dashboard', exact: true }).click()
-    await page.getByText('Financial overview').waitFor()
+    await page.getByRole('button', { name: 'Overview', exact: true }).click()
+    await page.getByText('Cash on hand', { exact: true }).first().waitFor()
     assert((await page.locator('body').innerText()).includes('$'), 'USD symbol not shown')
   })
 
