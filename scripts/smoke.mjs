@@ -20,7 +20,7 @@ const assert = (condition, message) => { if (!condition) throw new Error(message
 
 try {
   browser = await chromium.launch({
-    executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    ...(process.platform === 'win32' ? { executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' } : {}),
     headless: true,
   })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
@@ -61,6 +61,24 @@ try {
     assert(await page.getByText('Smoke Test Entry').count() > 0, 'new row not persisted')
   })
 
+  await check('client bill creation and full payment recording work', async () => {
+    await page.getByRole('navigation').getByRole('button', { name: 'Client bills', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Add bill' }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Bill / payment name').fill('Smoke Client Invoice')
+    await dialog.getByLabel('Amount').fill('2345')
+    await dialog.getByLabel('Category').selectOption({ index: 1 })
+    await dialog.getByLabel('Client').fill('Smoke Client Studio')
+    await dialog.getByRole('button', { name: 'Add entry' }).click()
+    await page.getByText('Smoke Client Invoice').waitFor()
+    const row = page.getByRole('row').filter({ hasText: 'Smoke Client Invoice' })
+    await row.getByRole('button', { name: 'Record payment' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+    await page.getByText('Recently received').waitFor()
+    assert(await page.getByText('Smoke Client Invoice').count() === 1, 'bill was not moved to received')
+    assert(await page.getByText('Smoke Client Studio').count() > 0, 'client name missing from bill')
+  })
+
   await check('transaction search, edit and delete work', async () => {
     await page.getByRole('navigation').getByRole('button', { name: 'All entries', exact: true }).first().click()
     await page.getByPlaceholder('Name, merchant, notes').fill('Smoke Test Entry')
@@ -71,7 +89,7 @@ try {
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Amount').fill('4321')
     await dialog.getByRole('button', { name: 'Save changes' }).click()
-    await page.getByText('Transaction updated').waitFor()
+    await page.getByText('Transaction updated').first().waitFor()
     assert((await row.innerText()).includes('4,321'), 'edited amount not shown')
     await row.getByRole('button', { name: 'Delete entry' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()

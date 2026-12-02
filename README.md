@@ -1,57 +1,61 @@
 # Forge Finance
 
-A local-first personal + business finance dashboard built with React, TypeScript, Vite, Tailwind CSS, Recharts and Lucide icons.
+A private ledger for freelance client work. Track bills sent, payments received, business and personal spending, accounts, budgets and recurring entries without losing the underlying transaction history.
 
 ## Run locally
 
+Requires Node.js 22 or newer.
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://localhost:5173
+Open <http://localhost:5173>. Without Supabase credentials the app uses local browser storage and starts with clearly marked demo data. Remove it from the dashboard or Settings. The cloud workspace starts empty so real statements and bills can be added deliberately.
 
-The app starts with clearly labelled **demo data**. Remove it from the dashboard banner or from Settings → Clear demo data. Everything is saved in your browser's local storage.
+## What it tracks
 
-## Features
+- **Overview:** cash on hand, payments received, amounts awaiting from clients, and net cash flow.
+- **Client bills:** outstanding bills grouped by client, overdue tracking, payment recording, and CSV export.
+- **Ledger:** income, expenses and transfers with search, filters, sorting, statement import, CSV export and private receipts.
+- **Accounts:** opening balances, account transfers and business/personal scope.
+- **Planning:** budgets and recurring entries.
+- **Reports:** billed vs received, paid out, top clients and ranked expense categories.
+- **Workspace controls:** currency, backup/restore, cloud sync and account sign-out.
 
-- Dashboard with date filters (today, week, month, last month, year, custom range, all time), live totals and four charts
-- Transaction CRUD with search, filters, sorting, validation and CSV export
-- Separate Income and Expense ledgers
-- Business (Forge Media) and Personal workspaces that can be combined on dashboard/reports
-- Category management with icons, colours, scope and type
-- Account management with opening balances and transfers that never count as income/expense
-- Monthly budgets with category, business/personal targets, progress, alerts and budget vs actual chart
-- Recurring transactions (daily/weekly/monthly/yearly) with pause and post-now actions
-- Reports with nine charts, date filtering and CSV export
-- Settings for currency, workspace name, JSON backup/import, demo data controls and optional Supabase auth
+A **business income** entry with payment method **Pending** appears as an outstanding client bill. **Record payment** clears the outstanding status. Pending income in either scope is excluded from received cash totals until recorded as received.
 
-## Install as a mobile app (PWA)
+## Supabase setup
 
-Forge Finance is an installable Progressive Web App with offline support, a mobile bottom navigation bar and a floating Quick Add button.
+1. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the Supabase publishable/anon key; never use a service-role key in the browser).
+2. Apply the SQL files in `supabase/migrations/` in filename order, or use the Supabase CLI to apply the migrations.
+3. In Supabase Auth, disable public sign-ups and create the one invited user from the dashboard.
+4. Restart the dev server and sign in. The app uses user-scoped RLS; receipts are stored in a private bucket.
 
-- **Android / Chrome:** open the app and tap **Install app** in the header (or browser menu → Install app / Add to Home screen).
-- **iPhone / iPad:** open in Safari → Share → **Add to Home Screen**.
-- **Desktop Chrome/Edge:** use the install icon in the address bar or the **Install app** button in Settings.
+The published key is intended for browser use only because database and storage access are constrained by RLS. Keep `.env.local` out of Git.
 
-Installation requires `https://` or `localhost`. To use it on a physical phone, deploy the `dist` folder to any HTTPS host (Vercel, Netlify, Cloudflare Pages) or serve it through an HTTPS tunnel. Opening the LAN address `http://192.168.x.x:5173` on a phone works for browsing but browsers will not offer installation because it is not a secure context.
+## Cloudflare Pages
 
-`npm run build` generates the service worker and manifest. Mobile layout can be tested with `npm run test:mobile` while the dev server is running.
+This is a static Vite build. Connect the GitHub repository to Cloudflare Pages and use:
 
-## Optional Supabase setup
+- **Production branch:** `main`
+- **Build command:** `npm run build`
+- **Build output directory:** `dist`
+- **Root directory:** repository root
 
-1. Copy `.env.example` to `.env.local` and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-2. Run `supabase/schema.sql` in the Supabase SQL editor (tables, foreign keys, indexes and RLS policies).
-3. Restart the dev server and sign in from Settings → Cloud sync.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Pages production build environment. The build copies `public/_headers` into `dist`, applying browser security headers and immutable caching for hashed assets.
 
-No secret keys are bundled in the app. The anon key is safe for client use when RLS is enabled. Storage is behind the `DataRepository` interface in `src/lib/repository.ts`, so pages and state logic do not change between local and cloud modes.
+Before using Pages Preview deployments for active testing, configure the Preview environment with a **separate staging Supabase project**. Do not point a preview scan at the production workspace. `.github/workflows/quality.yml` runs typechecking, a production build, and desktop/mobile browser smoke tests on pushes and pull requests.
 
-## Scripts
+## PWA
 
-- `npm run dev` — development server
-- `npm run build` — type-check and production build
-- `npm run preview` — preview production build
-- `npm run test:smoke` — headless Chrome smoke test of the main interactions (requires the dev server running)
-- `npm run test:mobile` — mobile viewport test for bottom navigation, FAB, drawer and PWA metadata
+The app is installable on Android, iOS and desktop browsers over HTTPS. The production build generates the service worker and web app manifest.
 
-Test results: 11/11 desktop checks and 6/6 mobile checks passed, including CRUD, filtering, transfers, recurring posting, CSV export, persistence after reload, settings, PWA metadata and zero runtime console errors.
+## Checks
+
+```bash
+npm run typecheck
+npm run build
+npm run test:smoke   # requires the dev server on port 5173
+npm run test:mobile  # requires the dev server on port 5173
+```

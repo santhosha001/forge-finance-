@@ -14,9 +14,9 @@ export default defineConfig({
       manifest: {
         name: 'Forge Finance',
         short_name: 'Forge',
-        description: 'Personal and business finance management by Forge Media.',
-        theme_color: '#0f172a',
-        background_color: '#f8fafc',
+        description: 'Track freelance client bills, payments received and business expenses in one private ledger.',
+        theme_color: '#f7f4ee',
+        background_color: '#f7f4ee',
         display: 'standalone',
         start_url: '/',
         scope: '/',

@@ -126,8 +126,8 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         {/* Cash flow */}
         <Card className="p-4">
           <div className="mb-2 flex items-baseline justify-between gap-3">
-            <h3 className="text-[12px] font-semibold tracking-[-0.005em] text-ink">Cash on hand</h3>
-            <span className="eyebrow mono">Last 6 months</span>
+            <h3 className="text-[12px] font-semibold tracking-[-0.005em] text-ink">Net cash flow</h3>
+            <span className="eyebrow mono">Received − paid out · last 6 months</span>
           </div>
           <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -136,7 +136,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: PageId) => void }) {
                 <XAxis dataKey="label" tick={axisStyle} tickLine={false} axisLine={false} />
                 <YAxis tick={axisStyle} tickLine={false} axisLine={false} width={54} tickFormatter={(v: number) => formatMoney(v, currency, true)} />
                 <Tooltip content={tooltip} cursor={{ stroke: RULE }} />
-                <Area type="monotone" dataKey="cumulative" name="Cash on hand" stroke="#1f1b16" strokeWidth={1.5} fill="rgba(31,27,22,0.05)" isAnimationActive animationDuration={800} dot={{ r: 2, fill: '#fdfbf7', stroke: '#1f1b16', strokeWidth: 1.2 }} activeDot={{ r: 3.5, fill: '#a8442c', stroke: 'none' }} />
+                <Area type="monotone" dataKey="cumulative" name="Net cash flow" stroke="#1f1b16" strokeWidth={1.5} fill="rgba(31,27,22,0.05)" isAnimationActive animationDuration={800} dot={{ r: 2, fill: '#fdfbf7', stroke: '#1f1b16', strokeWidth: 1.2 }} activeDot={{ r: 3.5, fill: '#a8442c', stroke: 'none' }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>

@@ -16,14 +16,14 @@ export function BillsPage() {
   const grouped = useMemo(() => clientBills(data.transactions), [data.transactions])
   const received = useMemo(() =>
     data.transactions
-      .filter((t) => t.type === 'income' && t.paymentMethod !== 'Pending' && !/pending|outstanding/i.test(t.notes))
+      .filter((t) => t.scope === 'business' && t.type === 'income' && t.paymentMethod !== 'Pending' && !/pending|outstanding/i.test(t.notes))
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 6),
   [data.transactions])
 
   const month = todayISO().slice(0, 7)
   const receivedThisMonth = data.transactions
-    .filter((t) => t.type === 'income' && t.paymentMethod !== 'Pending' && !/pending|outstanding/i.test(t.notes) && t.date.startsWith(month))
+    .filter((t) => t.scope === 'business' && t.type === 'income' && t.paymentMethod !== 'Pending' && !/pending|outstanding/i.test(t.notes) && t.date.startsWith(month))
     .reduce((s, t) => s + t.amount, 0)
 
   const outstanding = bills.reduce((s, t) => s + t.amount, 0)

@@ -45,9 +45,14 @@ export function accountBalance(account: Account, transactions: Transaction[]): n
   return balance
 }
 
-/** Income that has been billed but not received yet. */
-export function isOutstandingIncome(t: Transaction): boolean {
+/** Income that has been billed but not received yet, in either scope. */
+export function isPendingIncome(t: Transaction): boolean {
   return t.type === 'income' && (t.paymentMethod === 'Pending' || /pending|outstanding/i.test(t.notes))
+}
+
+/** Business income awaiting payment from a client. */
+export function isOutstandingIncome(t: Transaction): boolean {
+  return t.scope === 'business' && isPendingIncome(t)
 }
 
 export function buildSummary(data: AppData, transactions: Transaction[]): Summary {
@@ -57,7 +62,8 @@ export function buildSummary(data: AppData, transactions: Transaction[]): Summar
   let businessExpenses = 0
   let personalIncome = 0
   let personalExpenses = 0
-  let outstandingPayments = 0
+  let businessOutstanding = 0
+  let personalOutstanding = 0
 
   transactions.forEach((t) => {
     if (t.type === 'transfer') return
@@ -66,7 +72,10 @@ export function buildSummary(data: AppData, transactions: Transaction[]): Summar
       totalIncome += t.amount
       if (business) businessIncome += t.amount
       else personalIncome += t.amount
-      if (isOutstandingIncome(t)) outstandingPayments += t.amount
+      if (isPendingIncome(t)) {
+        if (business) businessOutstanding += t.amount
+        else personalOutstanding += t.amount
+      }
     } else {
       totalExpenses += t.amount
       if (business) businessExpenses += t.amount
@@ -78,16 +87,19 @@ export function buildSummary(data: AppData, transactions: Transaction[]): Summar
   const businessOpening = data.accounts.filter((a) => a.scope === 'business').reduce((sum, a) => sum + a.openingBalance, 0)
   const personalOpening = data.accounts.filter((a) => a.scope === 'personal').reduce((sum, a) => sum + a.openingBalance, 0)
 
-  // Cash on hand only counts income that has actually been received, not pending client bills.
-  const incomeReceived = totalIncome - outstandingPayments
+  // Cash balances only count income that has actually been received.
+  const outstandingPayments = businessOutstanding
+  const incomeReceived = totalIncome - businessOutstanding - personalOutstanding
+  const businessIncomeReceived = businessIncome - businessOutstanding
+  const personalIncomeReceived = personalIncome - personalOutstanding
 
   return {
-    totalBalance: opening + totalIncome - totalExpenses,
+    totalBalance: opening + incomeReceived - totalExpenses,
     totalIncome,
     totalExpenses,
     netSavings: totalIncome - totalExpenses,
-    businessBalance: businessOpening + businessIncome - businessExpenses,
-    personalBalance: personalOpening + personalIncome - personalExpenses,
+    businessBalance: businessOpening + businessIncomeReceived - businessExpenses,
+    personalBalance: personalOpening + personalIncomeReceived - personalExpenses,
     businessIncome,
     businessExpenses,
     personalIncome,
@@ -164,7 +176,7 @@ export function monthlySeries(transactions: Transaction[], count = 6, endMonth =
       if (t.type === 'transfer' || !t.date.startsWith(month)) return
       if (t.type === 'income') {
         income += t.amount
-        if (!isOutstandingIncome(t)) received += t.amount
+        if (!isPendingIncome(t)) received += t.amount
         if (t.scope === 'business') businessIncome += t.amount
       } else {
         expenses += t.amount

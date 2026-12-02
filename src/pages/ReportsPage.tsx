@@ -18,7 +18,7 @@ const INK = '#1f1b16'
 function topClients(transactions: ReturnType<typeof filterTransactions>, count: number) {
   const map = new Map<string, number>()
   transactions.forEach((t) => {
-    if (t.type !== 'income' || t.paymentMethod === 'Pending') return
+    if (t.scope !== 'business' || t.type !== 'income' || t.paymentMethod === 'Pending') return
     const key = t.merchant.trim() || t.name.trim() || 'Unnamed'
     map.set(key, (map.get(key) ?? 0) + t.amount)
   })
@@ -65,7 +65,7 @@ export function ReportsPage() {
     ['Business income', String(summary.businessIncome)], ['Business expenses', String(summary.businessExpenses)],
     ['Personal income', String(summary.personalIncome)], ['Personal expenses', String(summary.personalExpenses)],
     ['Outstanding payments', String(summary.outstandingPayments)], [],
-    ['Month', 'Income', 'Received', 'Expenses', 'Net savings', 'Business profit', 'Personal expenses', 'Cumulative cash'],
+    ['Month', 'Income', 'Received', 'Expenses', 'Net savings', 'Business profit', 'Personal expenses', 'Cumulative net cash flow'],
     ...series.map((s) => [s.month, String(s.income), String(s.received), String(s.expenses), String(s.net), String(s.businessProfit), String(s.personalExpenses), String(s.cumulative)]),
     [], ['Category', 'Amount'], ...breakdown.map((b) => [b.name, String(b.value)]),
   ])
