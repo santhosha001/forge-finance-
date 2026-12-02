@@ -35,18 +35,18 @@ A **business income** entry with payment method **Pending** appears as an outsta
 
 The published key is intended for browser use only because database and storage access are constrained by RLS. Keep `.env.local` out of Git.
 
-## Cloudflare Pages
+## Vercel and Render deployments
 
-This is a static Vite build. Connect the GitHub repository to Cloudflare Pages and use:
+The app is a static Vite build. The repository has configuration for both hosts:
 
-- **Production branch:** `main`
-- **Build command:** `npm run build`
-- **Build output directory:** `dist`
-- **Root directory:** repository root
+- `vercel.json` — build output and browser security/cache headers.
+- `render.yaml` — a Render Static Site on the `staging` branch with the same headers and environment variables.
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Pages build environment. For the dedicated staging Pages project only, temporarily set `VITE_ENABLE_SIGNUP=true` while creating its owner/test account; turn it off immediately afterward and disable sign-ups in staging Auth. Leave the flag unset or `false` for production. The build copies `public/_headers` into `dist`, applying browser security headers and immutable caching for hashed assets.
+For the Vercel staging project, import this GitHub repo, use the `staging` branch as its production branch, and set build command `npm run build` with output directory `dist`. For Render, create the Blueprint from `render.yaml` or a Static Site using the same branch and commands.
 
-Before using Pages Preview deployments for active testing, configure the Preview environment with a **separate staging Supabase project**. Do not point a preview scan at the production workspace. `.github/workflows/quality.yml` runs typechecking, a production build, and desktop/mobile browser smoke tests on pushes and pull requests.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the staging Supabase project in each staging host. Temporarily set `VITE_ENABLE_SIGNUP=true` only while creating the staging owner account; then disable sign-ups in staging Supabase and set the flag to `false` in both hosts. Do not connect a production Supabase project until staging has passed the security scan. Production hosting should use separate projects configured from `main` after approval.
+
+`.github/workflows/quality.yml` runs typechecking, a production build, and desktop/mobile browser smoke tests on pushes and pull requests.
 
 ## PWA
 
