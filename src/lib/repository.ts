@@ -18,6 +18,8 @@ export interface DataRepository {
   apply(ops: RepositoryOp[]): Promise<void>
   /** Replace the whole workspace, used by reset and backup restore. */
   replace(data: AppData): Promise<void>
+  /** Drop the offline snapshot, used on sign out. */
+  clearCache(userId?: string): void
   /** Erase every row owned by the signed-in user. */
   clear(): Promise<void>
 }
@@ -96,6 +98,10 @@ export class LocalRepository implements DataRepository {
 
   loadCached(): AppData | null {
     return null
+  }
+
+  clearCache(): void {
+    // Local mode has no separate cache.
   }
 
   /** Reads the stored workspace without ever seeding a new one. */
@@ -197,6 +203,15 @@ export class SupabaseRepository implements DataRepository {
       return { ...emptyData(), ...parsed }
     } catch {
       return null
+    }
+  }
+
+  clearCache(userId?: string): void {
+    if (!userId) return
+    try {
+      localStorage.removeItem(`${CACHE_PREFIX}${userId}`)
+    } catch {
+      // Ignore storage failures; the server remains the source of truth.
     }
   }
 

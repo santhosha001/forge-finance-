@@ -198,10 +198,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (!supabaseAuth) return
+    const signedOutId = user?.id
     await supabaseAuth.signOut()
+    repository.clearCache(signedOutId)
     setUser(null)
     updateData(() => emptyData())
-  }, [updateData])
+  }, [updateData, user?.id])
 
   const reload = useCallback(async () => {
     setLoading(true)
