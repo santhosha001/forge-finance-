@@ -41,3 +41,4 @@ phone-install-qr.png
 
 # Local Supabase / tooling
 .supabase/
+.opencode/
