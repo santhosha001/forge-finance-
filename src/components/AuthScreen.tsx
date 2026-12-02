@@ -3,8 +3,8 @@ import { ArrowLeft, KeyRound, LockKeyhole, Mail, UserRoundPlus } from 'lucide-re
 import { useApp } from '../context/AppDataContext'
 import { Button, Field, Input } from './ui'
 
-/** Sign-up is a build-time opt-in intended only for the one-time staging setup. */
-const signUpEnabled = import.meta.env.VITE_ENABLE_SIGNUP === 'true'
+/** Signup is visible by default for staging/bootstrap; production should explicitly set this to false. */
+const signUpEnabled = import.meta.env.VITE_ENABLE_SIGNUP !== 'false'
 
 type AuthMode = 'signIn' | 'signUp' | 'resetRequest'
 
