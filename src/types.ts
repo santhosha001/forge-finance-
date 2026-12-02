@@ -127,4 +127,8 @@ export interface Summary {
   personalExpenses: number
   businessProfit: number
   outstandingPayments: number
+  /** Income excluding pending client bills. */
+  incomeReceived: number
+  /** Opening balances + received income − expenses. */
+  cashBalance: number
 }

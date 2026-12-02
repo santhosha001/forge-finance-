@@ -81,19 +81,19 @@ export function TransactionForm() {
     <Modal
       open={transactionForm.open}
       onClose={closeTransactionForm}
-      title={transactionForm.transaction ? 'Edit transaction' : 'Add transaction'}
-      subtitle="Changes appear instantly across your dashboard and reports."
+      title={transactionForm.transaction ? 'Edit entry' : 'Add entry'}
+      subtitle="Changes appear instantly across your ledger, bills and reports."
       width="max-w-2xl"
       footer={<>
         <Button type="button" variant="outline" onClick={closeTransactionForm} disabled={savingFiles}>Cancel</Button>
         <Button type="submit" form="transaction-form" disabled={savingFiles}>
-          {savingFiles ? 'Attaching receipts…' : transactionForm.transaction ? 'Save changes' : 'Add transaction'}
+          {savingFiles ? 'Attaching receipts…' : transactionForm.transaction ? 'Save changes' : 'Add entry'}
         </Button>
       </>}
     >
       <form id="transaction-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-        <Field label="Transaction name" error={errors.name} className="sm:col-span-2">
-          <Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Monthly salary" autoFocus />
+        <Field label={form.type === 'income' ? 'Bill / payment name' : 'Entry name'} error={errors.name} className="sm:col-span-2">
+          <Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder={form.type === 'income' ? 'e.g. Invoice 042 — April edit' : 'e.g. Adobe Creative Cloud'} autoFocus />
         </Field>
         <Field label="Amount" error={errors.amount}>
           <Input type="number" min="0.01" step="0.01" value={form.amount || ''} onChange={(e) => set('amount', Number(e.target.value))} placeholder="0.00" />
@@ -133,15 +133,15 @@ export function TransactionForm() {
         ) : (
           <Field label="Payment method">
             <Select value={form.paymentMethod} onChange={(e) => set('paymentMethod', e.target.value)}>
-              {paymentMethods.map((m) => <option key={m} value={m}>{m}{m === 'Pending' ? ' (outstanding)' : ''}</option>)}
+              {paymentMethods.map((m) => <option key={m} value={m}>{m}{m === 'Pending' ? (form.type === 'income' ? ' — not yet received' : ' — outstanding') : ''}</option>)}
             </Select>
           </Field>
         )}
         <Field label="Date" error={errors.date}>
           <Input type="date" value={form.date} onChange={(e) => set('date', e.target.value)} />
         </Field>
-        <Field label="Merchant / recipient">
-          <Input value={form.merchant} onChange={(e) => set('merchant', e.target.value)} placeholder="Optional" />
+        <Field label={form.type === 'income' ? 'Client' : form.type === 'expense' ? 'Paid to' : 'Merchant / recipient'}>
+          <Input value={form.merchant} onChange={(e) => set('merchant', e.target.value)} placeholder={form.type === 'income' ? 'e.g. Meridian Studio' : 'Optional'} />
         </Field>
         <Field label="Notes" className="sm:col-span-2">
           <Textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Optional details" />
@@ -151,7 +151,7 @@ export function TransactionForm() {
         ) : (
           <PendingReceipts files={pendingFiles} onChange={setPendingFiles} />
         )}
-        {form.type === 'transfer' ? <p className="sm:col-span-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">Transfers move money between accounts and are excluded from income, expenses, profit and cash flow.</p> : null}
+        {form.type === 'transfer' ? <p className="sm:col-span-2 rounded-lg bg-stamp-soft px-3 py-2 text-xs text-stamp">Transfers move money between accounts and are excluded from income, expenses, profit and cash flow.</p> : null}
       </form>
     </Modal>
   )

@@ -31,6 +31,11 @@ interface AppContextValue {
   user: User | null
   authReady: boolean
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
+  signUp: (email: string, password: string) => Promise<{ error: string | null; needsEmailConfirmation: boolean }>
+  requestPasswordReset: (email: string) => Promise<{ error: string | null }>
+  updatePassword: (password: string) => Promise<{ error: string | null }>
+  passwordRecovery: boolean
+  clearPasswordRecovery: () => void
   signOut: () => Promise<void>
   reload: () => Promise<void>
   toasts: Toast[]
@@ -85,6 +90,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const [transactionForm, setTransactionForm] = useState<{ open: boolean; transaction?: Transaction; defaults?: Partial<Transaction> }>({ open: false })
   const [user, setUser] = useState<User | null>(null)
+  const [passwordRecovery, setPasswordRecovery] = useState(false)
   const [authReady, setAuthReady] = useState(!supabaseConfigured)
 
   const dataRef = useRef(data)
@@ -143,8 +149,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUser(session.session?.user ?? null)
       setAuthReady(true)
     })
-    const { data: subscription } = supabaseAuth.onAuthStateChange((_event, session) => {
+    const { data: subscription } = supabaseAuth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null)
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true)
+      if (event === 'SIGNED_OUT') setPasswordRecovery(false)
     })
     return () => {
       active = false
@@ -202,9 +210,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabaseAuth) return { error: 'Cloud sync is not configured.' }
-    const { error: authError } = await supabaseAuth.signInWithPassword({ email, password })
-    return { error: authError ? authError.message : null }
+    try {
+      const { error: authError } = await supabaseAuth.signInWithPassword({ email, password })
+      return { error: authError ? authError.message : null }
+    } catch (authError) {
+      return { error: messageOf(authError, 'Unable to sign in.') }
+    }
   }, [])
+
+  const signUp = useCallback(async (email: string, password: string) => {
+    if (!supabaseAuth) return { error: 'Cloud sync is not configured.', needsEmailConfirmation: false }
+    try {
+      const { data: authData, error: authError } = await supabaseAuth.signUp({ email, password })
+      return {
+        error: authError ? authError.message : null,
+        needsEmailConfirmation: !authError && !authData.session,
+      }
+    } catch (authError) {
+      return { error: messageOf(authError, 'Unable to create the account.'), needsEmailConfirmation: false }
+    }
+  }, [])
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    if (!supabaseAuth) return { error: 'Cloud sync is not configured.' }
+    try {
+      const { error: authError } = await supabaseAuth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      })
+      return { error: authError ? authError.message : null }
+    } catch (authError) {
+      return { error: messageOf(authError, 'Unable to send the reset email.') }
+    }
+  }, [])
+
+  const updatePassword = useCallback(async (password: string) => {
+    if (!supabaseAuth) return { error: 'Cloud sync is not configured.' }
+    try {
+      const { error: authError } = await supabaseAuth.updateUser({ password })
+      return { error: authError ? authError.message : null }
+    } catch (authError) {
+      return { error: messageOf(authError, 'Unable to update the password.') }
+    }
+  }, [])
+
+  const clearPasswordRecovery = useCallback(() => setPasswordRecovery(false), [])
 
   const signOut = useCallback(async () => {
     if (!supabaseAuth) return
@@ -212,6 +261,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await supabaseAuth.signOut()
     repository.clearCache(signedOutId)
     setUser(null)
+    setPasswordRecovery(false)
     updateData(() => emptyData())
   }, [updateData, user?.id])
 
@@ -507,7 +557,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppContextValue>(() => ({
     data, loading, saving, error, repositoryName: repository.name,
-    user, authReady, signIn, signOut, reload,
+    user, authReady, signIn, signUp, requestPasswordReset, updatePassword,
+    passwordRecovery, clearPasswordRecovery, signOut, reload,
     toasts, notify, dismissToast, confirmation, requestConfirm, closeConfirm,
     transactionForm, openTransactionForm, closeTransactionForm,
     addTransaction, updateTransaction, deleteTransaction, addTransactions,
@@ -518,7 +569,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addReceipt, removeReceipt, receiptLink,
     transfer, clearDemoData, resetAll, replaceAll, updateSettings,
   }), [
-    data, loading, saving, error, user, authReady, signIn, signOut, reload,
+    data, loading, saving, error, user, authReady, signIn, signUp,
+    requestPasswordReset, updatePassword, passwordRecovery, clearPasswordRecovery, signOut, reload,
     toasts, notify, dismissToast, confirmation, requestConfirm, closeConfirm,
     transactionForm, openTransactionForm, closeTransactionForm,
     addTransaction, updateTransaction, deleteTransaction, addTransactions,

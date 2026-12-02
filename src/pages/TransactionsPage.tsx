@@ -24,8 +24,8 @@ export function TransactionsPage({ mode = 'all' }: { mode?: 'all' | 'income' | '
   const rows = useMemo(() => filterTransactions(data.transactions, filters), [data.transactions, filters])
   const totals = useMemo(() => buildSummary(data, filterTransactions(data.transactions, { ...filters, type: mode === 'all' ? 'all' : mode })), [data, filters, mode])
   const dateError = filters.start && filters.end && filters.start > filters.end ? 'Start date must be before end date' : ''
-  const title = mode === 'income' ? 'Income ledger' : mode === 'expense' ? 'Expense ledger' : 'Transactions'
-  const description = mode === 'income' ? 'All incoming business and personal payments.' : mode === 'expense' ? 'All outgoing business and personal payments.' : 'Search, filter and manage every movement of money.'
+  const title = mode === 'income' ? 'Payments in' : mode === 'expense' ? 'Payments out' : 'All entries'
+  const description = mode === 'income' ? 'Payments received from clients and other sources.' : mode === 'expense' ? 'Payments paid out, for the business and personal.' : 'Search, filter and manage every movement of money.'
 
   const exportCsv = () => {
     const headers = ['Date', 'Name', 'Type', 'Scope', 'Category', 'Account', 'To account', 'Payment method', 'Merchant', 'Amount', 'Notes']
@@ -51,16 +51,16 @@ export function TransactionsPage({ mode = 'all' }: { mode?: 'all' | 'income' | '
       <ImportStatementModal open={importOpen} onClose={() => setImportOpen(false)} />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Card className="p-4"><p className="text-xs text-slate-500">Matching income</p><p className="mt-1 text-xl font-semibold text-emerald-600 tabular-nums">{formatMoney(totals.totalIncome, data.currency)}</p></Card>
-        <Card className="p-4"><p className="text-xs text-slate-500">Matching expenses</p><p className="mt-1 text-xl font-semibold text-rose-600 tabular-nums">{formatMoney(totals.totalExpenses, data.currency)}</p></Card>
-        <Card className="p-4"><p className="text-xs text-slate-500">Matching entries</p><p className="mt-1 text-xl font-semibold text-slate-900 tabular-nums">{rows.length}</p></Card>
+        <Card className="p-4"><p className="text-xs text-ink-3">Matching income</p><p className="mt-1 text-xl font-semibold text-moss tabular-nums">{formatMoney(totals.totalIncome, data.currency)}</p></Card>
+        <Card className="p-4"><p className="text-xs text-ink-3">Matching expenses</p><p className="mt-1 text-xl font-semibold text-stamp tabular-nums">{formatMoney(totals.totalExpenses, data.currency)}</p></Card>
+        <Card className="p-4"><p className="text-xs text-ink-3">Matching entries</p><p className="mt-1 text-xl font-semibold text-ink tabular-nums">{rows.length}</p></Card>
       </div>
 
       <Card className="mb-5 p-4">
-        <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400"><SlidersHorizontal size={14} /> Filters</div>
+        <div className="mb-4 flex items-center gap-2 text-xs font-semibold text-ink-3"><SlidersHorizontal size={14} /> Filters</div>
         <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
           <Field label="Search" className="md:col-span-1">
-            <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input className="pl-9" placeholder="Name, merchant, notes" value={filters.search} onChange={(e) => set('search', e.target.value)} /></div>
+            <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" /><Input className="pl-9" placeholder="Name, merchant, notes" value={filters.search} onChange={(e) => set('search', e.target.value)} /></div>
           </Field>
           <Field label="Type"><Select value={filters.type} disabled={mode !== 'all'} onChange={(e) => set('type', e.target.value as TransactionFilters['type'])}><option value="all">All types</option><option value="income">Income</option><option value="expense">Expense</option><option value="transfer">Transfer</option></Select></Field>
           <Field label="Scope"><Select value={filters.scope} onChange={(e) => set('scope', e.target.value as TransactionFilters['scope'])}><option value="all">Business & personal</option><option value="business">Business</option><option value="personal">Personal</option></Select></Field>
@@ -74,11 +74,11 @@ export function TransactionsPage({ mode = 'all' }: { mode?: 'all' | 'income' | '
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <h3 className="font-semibold text-slate-900">{dateError ? 'Invalid date range' : `${rows.length} transaction${rows.length === 1 ? '' : 's'}`}</h3>
-          {rows.length > visible ? <button className="text-xs font-semibold text-blue-600 hover:text-blue-700" onClick={() => setVisible((v) => v + 12)}>Show more</button> : null}
+        <div className="flex items-center justify-between border-b border-rule px-5 py-4">
+          <h3 className="font-semibold text-ink">{dateError ? 'Invalid date range' : `${rows.length} transaction${rows.length === 1 ? '' : 's'}`}</h3>
+          {rows.length > visible ? <button className="text-xs font-semibold text-stamp hover:text-stamp" onClick={() => setVisible((v) => v + 12)}>Show more</button> : null}
         </div>
-        {dateError ? <div className="px-5 py-10 text-center text-sm text-rose-600">{dateError}</div> : <TransactionTable rows={rows.slice(0, visible)} categories={data.categories} accounts={data.accounts} currency={data.currency} />}
+        {dateError ? <div className="px-5 py-10 text-center text-sm text-stamp">{dateError}</div> : <TransactionTable rows={rows.slice(0, visible)} categories={data.categories} accounts={data.accounts} currency={data.currency} />}
       </Card>
     </div>
   )

@@ -194,7 +194,7 @@ export function ImportStatementModal({ open, onClose }: { open: boolean; onClose
         onChange={(event) => void loadFile(event.target.files?.[0])}
       />
 
-      {error ? <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p> : null}
+      {error ? <p className="mb-3 rounded-lg bg-stamp-soft px-3 py-2 text-xs text-stamp">{error}</p> : null}
 
       {!parsed ? (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -212,10 +212,10 @@ export function ImportStatementModal({ open, onClose }: { open: boolean; onClose
               <option value="personal">Personal</option>
             </Select>
           </Field>
-          <div className="sm:col-span-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-6 text-center">
-            <FileSpreadsheet size={22} className="mx-auto text-slate-400" />
-            <p className="mt-2 text-sm font-medium text-slate-800">Drop in your bank CSV</p>
-            <p className="mt-1 text-xs text-slate-500">Nothing is imported until you review the lines and confirm.</p>
+          <div className="sm:col-span-2 rounded-lg border border-dashed border-rule-strong bg-paper/60 p-6 text-center">
+            <FileSpreadsheet size={22} className="mx-auto text-ink-3" />
+            <p className="mt-2 text-sm font-medium text-ink">Drop in your bank CSV</p>
+            <p className="mt-1 text-xs text-ink-3">Nothing is imported until you review the lines and confirm.</p>
             <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => inputRef.current?.click()}>
               Choose file
             </Button>
@@ -246,11 +246,11 @@ export function ImportStatementModal({ open, onClose }: { open: boolean; onClose
             <Badge tone="slate">{drafts.length} lines</Badge>
             {duplicateCount ? <Badge tone="amber">{duplicateCount} already imported</Badge> : null}
             {parsed.skipped ? <Badge tone="amber">{parsed.skipped} skipped</Badge> : null}
-            <span className="text-slate-500">In {formatMoney(totalIn, data.currency)}</span>
-            <span className="text-slate-500">Out {formatMoney(totalOut, data.currency)}</span>
+            <span className="text-ink-3">In {formatMoney(totalIn, data.currency)}</span>
+            <span className="text-ink-3">Out {formatMoney(totalOut, data.currency)}</span>
             <button
               type="button"
-              className="ml-auto text-xs font-semibold text-blue-600 hover:text-blue-700"
+              className="ml-auto text-xs font-semibold text-stamp hover:text-stamp"
               onClick={() => setDrafts((current) => current.map((draft) => ({ ...draft, selected: !draft.duplicate })))}
             >
               Select all new
@@ -258,20 +258,20 @@ export function ImportStatementModal({ open, onClose }: { open: boolean; onClose
           </div>
 
           {!parsed.hasDirection ? (
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p className="rounded-lg bg-clay-soft px-3 py-2 text-xs text-clay">
               This file has no debit, credit or sign column, so every line was read as an expense. Check the Type column before importing.
             </p>
           ) : null}
 
           {!drafts.length ? (
-            <p className="rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-800">
+            <p className="rounded-lg bg-clay-soft px-3 py-3 text-sm text-clay">
               <AlertTriangle size={14} className="mr-1 inline" />
               No rows could be read. Check that the date and amount columns are mapped above.
             </p>
           ) : (
-            <div className="max-h-[380px] overflow-auto rounded-xl border border-slate-200">
+            <div className="max-h-[380px] overflow-auto rounded-lg border border-rule">
               <table className="w-full min-w-[820px] text-left text-sm">
-                <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                <thead className="sticky top-0 z-10 bg-paper text-[11px] text-ink-3">
                   <tr>
                     <th className="px-3 py-2 font-semibold">
                       <input
@@ -288,7 +288,7 @@ export function ImportStatementModal({ open, onClose }: { open: boolean; onClose
                     <th className="px-3 py-2 text-right font-semibold">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-rule">
                   {drafts.map((draft, index) => (
                     <tr key={draft.key} className={draft.selected ? '' : 'opacity-50'}>
                       <td className="px-3 py-2">
@@ -299,10 +299,10 @@ export function ImportStatementModal({ open, onClose }: { open: boolean; onClose
                           onChange={(event) => updateDraft(index, { selected: event.target.checked })}
                         />
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-slate-500">{draft.date}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-ink-3">{draft.date}</td>
                       <td className="max-w-[280px] px-3 py-2">
-                        <p className="truncate text-slate-800" title={draft.description}>{draft.description}</p>
-                        {draft.duplicate ? <span className="text-[11px] text-amber-600">Already imported</span> : null}
+                        <p className="truncate text-ink" title={draft.description}>{draft.description}</p>
+                        {draft.duplicate ? <span className="text-[11px] text-clay">Already imported</span> : null}
                       </td>
                       <td className="px-3 py-2">
                         <Select
@@ -329,7 +329,7 @@ export function ImportStatementModal({ open, onClose }: { open: boolean; onClose
                           ))}
                         </Select>
                       </td>
-                      <td className={`whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums ${draft.type === 'income' ? 'text-emerald-600' : 'text-slate-800'}`}>
+                      <td className={`whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums ${draft.type === 'income' ? 'text-moss' : 'text-ink'}`}>
                         {draft.type === 'income' ? '+' : '−'}{formatMoney(draft.amount, data.currency)}
                       </td>
                     </tr>
@@ -340,10 +340,10 @@ export function ImportStatementModal({ open, onClose }: { open: boolean; onClose
           )}
 
           {!data.accounts.length ? (
-            <p className="text-xs text-rose-600">Create an account first, then import a statement into it.</p>
+            <p className="text-xs text-stamp">Create an account first, then import a statement into it.</p>
           ) : null}
           {!data.categories.length ? (
-            <p className="text-xs text-slate-500">Tip: add categories first so imported lines can be sorted automatically.</p>
+            <p className="text-xs text-ink-3">Tip: add categories first so imported lines can be sorted automatically.</p>
           ) : null}
         </div>
       )}

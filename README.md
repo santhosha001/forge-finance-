@@ -1,57 +1,63 @@
 # Forge Finance
 
-A local-first personal + business finance dashboard built with React, TypeScript, Vite, Tailwind CSS, Recharts and Lucide icons.
+A private ledger for freelance client work. Track bills sent, payments received, business and personal spending, accounts, budgets and recurring entries without losing the underlying transaction history.
 
 ## Run locally
 
+Requires Node.js 22 or newer.
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://localhost:5173
+Open <http://localhost:5173>. Without Supabase credentials the app uses local browser storage and starts with clearly marked demo data. Remove it from the dashboard or Settings. The cloud workspace starts empty so real statements and bills can be added deliberately.
 
-The app starts with clearly labelled **demo data**. Remove it from the dashboard banner or from Settings → Clear demo data. Everything is saved in your browser's local storage.
+## What it tracks
 
-## Features
+- **Overview:** cash on hand, payments received, amounts awaiting from clients, and net cash flow.
+- **Client bills:** outstanding bills grouped by client, overdue tracking, payment recording, and CSV export.
+- **Ledger:** income, expenses and transfers with search, filters, sorting, statement import, CSV export and private receipts.
+- **Accounts:** opening balances, account transfers and business/personal scope.
+- **Planning:** budgets and recurring entries.
+- **Reports:** billed vs received, paid out, top clients and ranked expense categories.
+- **Workspace controls:** currency, backup/restore, cloud sync, sign-out and password recovery.
 
-- Dashboard with date filters (today, week, month, last month, year, custom range, all time), live totals and four charts
-- Transaction CRUD with search, filters, sorting, validation and CSV export
-- Separate Income and Expense ledgers
-- Business (Forge Media) and Personal workspaces that can be combined on dashboard/reports
-- Category management with icons, colours, scope and type
-- Account management with opening balances and transfers that never count as income/expense
-- Monthly budgets with category, business/personal targets, progress, alerts and budget vs actual chart
-- Recurring transactions (daily/weekly/monthly/yearly) with pause and post-now actions
-- Reports with nine charts, date filtering and CSV export
-- Settings for currency, workspace name, JSON backup/import, demo data controls and optional Supabase auth
+A **business income** entry with payment method **Pending** appears as an outstanding client bill. **Record payment** clears the outstanding status. Pending income in either scope is excluded from received cash totals until recorded as received.
 
-## Install as a mobile app (PWA)
+## Supabase setup
 
-Forge Finance is an installable Progressive Web App with offline support, a mobile bottom navigation bar and a floating Quick Add button.
+1. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the Supabase publishable/anon key; never use a service-role key in the browser).
+2. Apply the SQL files in `supabase/migrations/` in filename order, or use the Supabase CLI to apply the migrations.
+3. Staging/local builds show the sign-up button by default. Temporarily enable sign-ups in the staging project's Supabase Auth settings, create the owner account, then disable Supabase sign-ups and set `VITE_ENABLE_SIGNUP=false` on the staging hosts.
+4. In Supabase Auth URL Configuration, allow the exact Vercel and Render origins that should receive password-reset links. The app returns recovery links to the current site origin.
+5. For production, set `VITE_ENABLE_SIGNUP=false`, leave Supabase sign-ups disabled, and create the invited user in the Supabase dashboard.
+6. The app uses user-scoped RLS; receipts are stored in a private bucket.
 
-- **Android / Chrome:** open the app and tap **Install app** in the header (or browser menu → Install app / Add to Home screen).
-- **iPhone / iPad:** open in Safari → Share → **Add to Home Screen**.
-- **Desktop Chrome/Edge:** use the install icon in the address bar or the **Install app** button in Settings.
+The published key is intended for browser use only because database and storage access are constrained by RLS. Keep `.env.local` out of Git.
 
-Installation requires `https://` or `localhost`. To use it on a physical phone, deploy the `dist` folder to any HTTPS host (Vercel, Netlify, Cloudflare Pages) or serve it through an HTTPS tunnel. Opening the LAN address `http://192.168.x.x:5173` on a phone works for browsing but browsers will not offer installation because it is not a secure context.
+## Vercel and Render deployments
 
-`npm run build` generates the service worker and manifest. Mobile layout can be tested with `npm run test:mobile` while the dev server is running.
+The app is a static Vite build. The repository has configuration for both hosts:
 
-## Optional Supabase setup
+- `vercel.json` — build output and browser security/cache headers.
+- `render.yaml` — a Render Static Site on the `staging` branch with the same headers and environment variables.
 
-1. Copy `.env.example` to `.env.local` and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-2. Run `supabase/schema.sql` in the Supabase SQL editor (tables, foreign keys, indexes and RLS policies).
-3. Restart the dev server and sign in from Settings → Cloud sync.
+For the Vercel staging project, import this GitHub repo, use the `staging` branch as its production branch, and set build command `npm run build` with output directory `dist`. For Render, create the Blueprint from `render.yaml` or a Static Site using the same branch and commands.
 
-No secret keys are bundled in the app. The anon key is safe for client use when RLS is enabled. Storage is behind the `DataRepository` interface in `src/lib/repository.ts`, so pages and state logic do not change between local and cloud modes.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the staging Supabase project in each staging host. Temporarily set `VITE_ENABLE_SIGNUP=true` only while creating the staging owner account; then disable sign-ups in staging Supabase and set the flag to `false` in both hosts. Do not connect a production Supabase project until staging has passed the security scan. Production hosting should use separate projects configured from `main` after approval.
 
-## Scripts
+`.github/workflows/quality.yml` runs typechecking, a production build, and desktop/mobile browser smoke tests on pushes and pull requests.
 
-- `npm run dev` — development server
-- `npm run build` — type-check and production build
-- `npm run preview` — preview production build
-- `npm run test:smoke` — headless Chrome smoke test of the main interactions (requires the dev server running)
-- `npm run test:mobile` — mobile viewport test for bottom navigation, FAB, drawer and PWA metadata
+## PWA
 
-Test results: 11/11 desktop checks and 6/6 mobile checks passed, including CRUD, filtering, transfers, recurring posting, CSV export, persistence after reload, settings, PWA metadata and zero runtime console errors.
+The app is installable on Android, iOS and desktop browsers over HTTPS. The production build generates the service worker and web app manifest.
+
+## Checks
+
+```bash
+npm run typecheck
+npm run build
+npm run test:smoke   # requires the dev server on port 5173
+npm run test:mobile  # requires the dev server on port 5173
+```

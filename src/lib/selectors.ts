@@ -45,6 +45,16 @@ export function accountBalance(account: Account, transactions: Transaction[]): n
   return balance
 }
 
+/** Income that has been billed but not received yet, in either scope. */
+export function isPendingIncome(t: Transaction): boolean {
+  return t.type === 'income' && (t.paymentMethod === 'Pending' || /pending|outstanding/i.test(t.notes))
+}
+
+/** Business income awaiting payment from a client. */
+export function isOutstandingIncome(t: Transaction): boolean {
+  return t.scope === 'business' && isPendingIncome(t)
+}
+
 export function buildSummary(data: AppData, transactions: Transaction[]): Summary {
   let totalIncome = 0
   let totalExpenses = 0
@@ -52,7 +62,8 @@ export function buildSummary(data: AppData, transactions: Transaction[]): Summar
   let businessExpenses = 0
   let personalIncome = 0
   let personalExpenses = 0
-  let outstandingPayments = 0
+  let businessOutstanding = 0
+  let personalOutstanding = 0
 
   transactions.forEach((t) => {
     if (t.type === 'transfer') return
@@ -61,7 +72,10 @@ export function buildSummary(data: AppData, transactions: Transaction[]): Summar
       totalIncome += t.amount
       if (business) businessIncome += t.amount
       else personalIncome += t.amount
-      if (t.paymentMethod === 'Pending' || /pending|outstanding/i.test(t.notes)) outstandingPayments += t.amount
+      if (isPendingIncome(t)) {
+        if (business) businessOutstanding += t.amount
+        else personalOutstanding += t.amount
+      }
     } else {
       totalExpenses += t.amount
       if (business) businessExpenses += t.amount
@@ -73,20 +87,67 @@ export function buildSummary(data: AppData, transactions: Transaction[]): Summar
   const businessOpening = data.accounts.filter((a) => a.scope === 'business').reduce((sum, a) => sum + a.openingBalance, 0)
   const personalOpening = data.accounts.filter((a) => a.scope === 'personal').reduce((sum, a) => sum + a.openingBalance, 0)
 
+  // Cash balances only count income that has actually been received.
+  const outstandingPayments = businessOutstanding
+  const incomeReceived = totalIncome - businessOutstanding - personalOutstanding
+  const businessIncomeReceived = businessIncome - businessOutstanding
+  const personalIncomeReceived = personalIncome - personalOutstanding
+
   return {
-    totalBalance: opening + totalIncome - totalExpenses,
+    totalBalance: opening + incomeReceived - totalExpenses,
     totalIncome,
     totalExpenses,
     netSavings: totalIncome - totalExpenses,
-    businessBalance: businessOpening + businessIncome - businessExpenses,
-    personalBalance: personalOpening + personalIncome - personalExpenses,
+    businessBalance: businessOpening + businessIncomeReceived - businessExpenses,
+    personalBalance: personalOpening + personalIncomeReceived - personalExpenses,
     businessIncome,
     businessExpenses,
     personalIncome,
     personalExpenses,
     businessProfit: businessIncome - businessExpenses,
     outstandingPayments,
+    incomeReceived,
+    cashBalance: opening + incomeReceived - totalExpenses,
   }
+}
+
+export interface ClientBill {
+  client: string
+  total: number
+  count: number
+  oldest: string
+  daysOutstanding: number
+  bills: Transaction[]
+}
+
+/** Outstanding client invoices, grouped by client, biggest first. */
+export function clientBills(transactions: Transaction[]): ClientBill[] {
+  const map = new Map<string, ClientBill>()
+  transactions.forEach((t) => {
+    if (!isOutstandingIncome(t)) return
+    const client = (t.merchant.trim() || t.name.trim() || 'Unnamed client')
+    const key = client.toLowerCase()
+    const entry = map.get(key) ?? { client, total: 0, count: 0, oldest: t.date, daysOutstanding: 0, bills: [] }
+    entry.total += t.amount
+    entry.count += 1
+    if (t.date < entry.oldest) entry.oldest = t.date
+    entry.bills.push(t)
+    map.set(key, entry)
+  })
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const list = [...map.values()]
+  list.forEach((entry) => {
+    entry.daysOutstanding = Math.max(0, Math.floor((today.getTime() - parseLocalDate(entry.oldest).getTime()) / 86_400_000))
+    entry.bills.sort((a, b) => a.date.localeCompare(b.date))
+  })
+  return list.sort((a, b) => b.total - a.total)
+}
+
+/** Individual outstanding bills, oldest first — the order you chase payment in. */
+export function outstandingBills(transactions: Transaction[]): Transaction[] {
+  return transactions.filter(isOutstandingIncome).sort((a, b) => a.date.localeCompare(b.date))
 }
 
 export interface MonthPoint {
@@ -98,6 +159,7 @@ export interface MonthPoint {
   businessProfit: number
   personalExpenses: number
   cumulative: number
+  received: number
 }
 
 export function monthlySeries(transactions: Transaction[], count = 6, endMonth = currentMonth(), monthList?: string[]): MonthPoint[] {
@@ -106,6 +168,7 @@ export function monthlySeries(transactions: Transaction[], count = 6, endMonth =
   return keys.map((month) => {
     let income = 0
     let expenses = 0
+    let received = 0
     let businessIncome = 0
     let businessExpenses = 0
     let personalExpenses = 0
@@ -113,6 +176,7 @@ export function monthlySeries(transactions: Transaction[], count = 6, endMonth =
       if (t.type === 'transfer' || !t.date.startsWith(month)) return
       if (t.type === 'income') {
         income += t.amount
+        if (!isPendingIncome(t)) received += t.amount
         if (t.scope === 'business') businessIncome += t.amount
       } else {
         expenses += t.amount
@@ -121,7 +185,8 @@ export function monthlySeries(transactions: Transaction[], count = 6, endMonth =
       }
     })
     const net = income - expenses
-    cumulative += net
+    // Cash flow tracks money actually received, not billed-but-unpaid invoices.
+    cumulative += received - expenses
     return {
       month,
       label: new Date(`${month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }),
@@ -131,6 +196,7 @@ export function monthlySeries(transactions: Transaction[], count = 6, endMonth =
       businessProfit: businessIncome - businessExpenses,
       personalExpenses,
       cumulative,
+      received,
     }
   })
 }

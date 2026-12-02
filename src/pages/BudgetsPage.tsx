@@ -46,14 +46,14 @@ export function BudgetsPage() {
       </div>
 
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
-        <Card className="p-5"><p className="text-xs text-slate-500">Total budgeted</p><p className="mt-1 text-2xl font-semibold tabular-nums">{formatMoney(totalBudget, data.currency)}</p></Card>
-        <Card className="p-5"><p className="text-xs text-slate-500">Spent so far</p><p className="mt-1 text-2xl font-semibold tabular-nums text-rose-600">{formatMoney(totalSpent, data.currency)}</p></Card>
-        <Card className="p-5"><p className="text-xs text-slate-500">Remaining</p><p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-600">{formatMoney(totalBudget - totalSpent, data.currency)}</p></Card>
+        <Card className="p-5"><p className="text-xs text-ink-3">Total budgeted</p><p className="mt-1 text-2xl font-semibold tabular-nums">{formatMoney(totalBudget, data.currency)}</p></Card>
+        <Card className="p-5"><p className="text-xs text-ink-3">Spent so far</p><p className="mt-1 text-2xl font-semibold tabular-nums text-stamp">{formatMoney(totalSpent, data.currency)}</p></Card>
+        <Card className="p-5"><p className="text-xs text-ink-3">Remaining</p><p className="mt-1 text-2xl font-semibold tabular-nums text-moss">{formatMoney(totalBudget - totalSpent, data.currency)}</p></Card>
       </div>
 
       {chartData.length ? (
         <Card className="mb-5 p-5">
-          <h3 className="mb-4 font-semibold text-slate-900">Budget vs actual</h3>
+          <h3 className="mb-4 font-semibold text-ink">Budget vs actual</h3>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" /><XAxis dataKey="name" tick={{ fontSize: 10, fill: '#94a3b8' }} tickLine={false} axisLine={false} /><YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatMoney(v, data.currency, true)} /><Tooltip formatter={(v) => formatMoney(Number(v), data.currency)} contentStyle={{ fontSize: 12 }} /><Bar dataKey="budget" name="Budget" fill="#cbd5e1" radius={[4, 4, 0, 0]} maxBarSize={28} /><Bar dataKey="spent" name="Spent" radius={[4, 4, 0, 0]} maxBarSize={28}>{chartData.map((r, i) => <Cell key={i} fill={r.spent > r.budget ? '#f43f5e' : '#2563eb'} />)}</Bar></BarChart>
@@ -71,15 +71,15 @@ export function BudgetsPage() {
             return (
               <Card key={b.id} className="p-5">
                 <div className="flex items-start justify-between">
-                  <div><p className="font-semibold text-slate-800">{b.name}</p><p className="mt-0.5 text-xs text-slate-400">{b.month} · {b.scope}</p></div>
+                  <div><p className="font-semibold text-ink">{b.name}</p><p className="mt-0.5 text-xs text-ink-3">{b.month} · {b.scope}</p></div>
                   <div className="flex gap-0.5">
                     <IconButton label={`Edit ${b.name}`} onClick={() => startEdit(b)}><Pencil size={15} /></IconButton>
-                    <IconButton label={`Delete ${b.name}`} className="hover:!bg-rose-50 hover:!text-rose-600" onClick={() => requestConfirm(`Delete budget “${b.name}”?`, () => deleteBudget(b.id))}><Trash2 size={15} /></IconButton>
+                    <IconButton label={`Delete ${b.name}`} className="hover:!bg-stamp-soft hover:!text-stamp" onClick={() => requestConfirm(`Delete budget “${b.name}”?`, () => deleteBudget(b.id))}><Trash2 size={15} /></IconButton>
                   </div>
                 </div>
-                <div className="mt-5 flex items-end justify-between"><div><p className="text-xl font-semibold tabular-nums text-slate-900">{formatMoney(spent, data.currency)}</p><p className="text-xs text-slate-400">of {formatMoney(b.amount, data.currency)}</p></div><Badge tone={over ? 'rose' : alert ? 'amber' : 'green'}>{pct}%</Badge></div>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full transition-all ${over ? 'bg-rose-500' : alert ? 'bg-amber-500' : 'bg-blue-600'}`} style={{ width: `${Math.min(pct, 100)}%` }} /></div>
-                <div className="mt-3 flex items-center justify-between text-xs"><span className={over ? 'font-medium text-rose-600' : 'text-slate-500'}>{over ? `${formatMoney(spent - b.amount, data.currency)} over budget` : `${formatMoney(b.amount - spent, data.currency)} remaining`}</span>{alert ? <span className="inline-flex items-center gap-1 font-medium text-amber-600"><AlertTriangle size={12} /> Alert at {b.alertThreshold}%</span> : null}</div>
+                <div className="mt-5 flex items-end justify-between"><div><p className="text-xl font-semibold tabular-nums text-ink">{formatMoney(spent, data.currency)}</p><p className="text-xs text-ink-3">of {formatMoney(b.amount, data.currency)}</p></div><Badge tone={over ? 'rose' : alert ? 'amber' : 'green'}>{pct}%</Badge></div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-ink/[0.05]"><div className={`h-full rounded-full transition-all ${over ? 'bg-stamp-soft0' : alert ? 'bg-clay-soft0' : 'bg-stamp'}`} style={{ width: `${Math.min(pct, 100)}%` }} /></div>
+                <div className="mt-3 flex items-center justify-between text-xs"><span className={over ? 'font-medium text-stamp' : 'text-ink-3'}>{over ? `${formatMoney(spent - b.amount, data.currency)} over budget` : `${formatMoney(b.amount - spent, data.currency)} remaining`}</span>{alert ? <span className="inline-flex items-center gap-1 font-medium text-clay"><AlertTriangle size={12} /> Alert at {b.alertThreshold}%</span> : null}</div>
               </Card>
             )
           })}
