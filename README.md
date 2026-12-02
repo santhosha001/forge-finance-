@@ -21,7 +21,7 @@ Open <http://localhost:5173>. Without Supabase credentials the app uses local br
 - **Accounts:** opening balances, account transfers and business/personal scope.
 - **Planning:** budgets and recurring entries.
 - **Reports:** billed vs received, paid out, top clients and ranked expense categories.
-- **Workspace controls:** currency, backup/restore, cloud sync and account sign-out.
+- **Workspace controls:** currency, backup/restore, cloud sync, sign-out and password recovery.
 
 A **business income** entry with payment method **Pending** appears as an outstanding client bill. **Record payment** clears the outstanding status. Pending income in either scope is excluded from received cash totals until recorded as received.
 
@@ -30,8 +30,9 @@ A **business income** entry with payment method **Pending** appears as an outsta
 1. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the Supabase publishable/anon key; never use a service-role key in the browser).
 2. Apply the SQL files in `supabase/migrations/` in filename order, or use the Supabase CLI to apply the migrations.
 3. Public sign-ups are off by default. For the one-time staging owner setup only, set `VITE_ENABLE_SIGNUP=true` in the staging build and temporarily enable sign-ups in that staging project's Supabase Auth settings. Create the account, then turn off Supabase sign-ups and set the flag back to `false`.
-4. For production, leave sign-ups disabled and create the invited user in the Supabase dashboard.
-5. The app uses user-scoped RLS; receipts are stored in a private bucket.
+4. In Supabase Auth URL Configuration, allow the exact Vercel and Render origins that should receive password-reset links. The app returns recovery links to the current site origin.
+5. For production, leave sign-ups disabled and create the invited user in the Supabase dashboard.
+6. The app uses user-scoped RLS; receipts are stored in a private bucket.
 
 The published key is intended for browser use only because database and storage access are constrained by RLS. Keep `.env.local` out of Git.
 

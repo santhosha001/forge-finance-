@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   BarChart3, CalendarClock, CircleDollarSign, Download, FileText, FolderTree, Grid2X2,
-  LayoutDashboard, Menu, Plus, ReceiptText, Settings, TrendingDown, TrendingUp, Wallet, X,
+  LayoutDashboard, LogOut, Menu, Plus, ReceiptText, Settings, TrendingDown, TrendingUp, Wallet, X,
 } from 'lucide-react'
 import { useApp } from '../context/AppDataContext'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
@@ -144,7 +144,7 @@ function BottomNav({ page, onNavigate, onMore }: { page: PageId; onNavigate: (p:
 
 export function Layout({ page, onNavigate, children }: { page: PageId; onNavigate: (p: PageId) => void; children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const { data, saving, openTransactionForm } = useApp()
+  const { data, saving, user, signOut, openTransactionForm } = useApp()
   const { canInstall, install } = useInstallPrompt()
 
   useEffect(() => { setMobileOpen(false) }, [page])
@@ -177,6 +177,7 @@ export function Layout({ page, onNavigate, children }: { page: PageId; onNavigat
             </span>
             {canInstall ? <IconButton label="Install app" onClick={() => void install()} className="sm:hidden"><Download size={17} /></IconButton> : null}
             {canInstall ? <Button variant="outline" size="sm" onClick={() => void install()} className="hidden sm:inline-flex"><Download size={14} /> Install app</Button> : null}
+            {user ? <IconButton label="Sign out" onClick={() => void signOut()}><LogOut size={15} /></IconButton> : null}
             <Button onClick={() => openTransactionForm()} size="sm"><Plus size={14} /> <span className="hidden sm:inline">Add entry</span></Button>
           </div>
         </header>
