@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 import { useApp } from './context/AppDataContext'
+import { supabaseConfigured } from './lib/repository'
 import { Layout, type PageId } from './components/Layout'
+import { AuthScreen, WorkspaceSplash } from './components/AuthScreen'
 import { TransactionForm } from './components/TransactionForm'
 import { Button, Modal } from './components/ui'
 import { Dashboard } from './pages/Dashboard'
@@ -47,8 +49,11 @@ function ConfirmDialog() {
 
 export default function App() {
   const [page, setPage] = useState<PageId>('dashboard')
-  const { error } = useApp()
+  const { error, authReady, user } = useApp()
   const navigate = (next: PageId) => { setPage(next); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+
+  if (!authReady) return <WorkspaceSplash />
+  if (supabaseConfigured && !user) return <AuthScreen />
 
   return (
     <Layout page={page} onNavigate={navigate}>

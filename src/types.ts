@@ -4,6 +4,7 @@ export type EntryType = 'income' | 'expense'
 export type Frequency = 'daily' | 'weekly' | 'monthly' | 'yearly'
 export type AccountType = 'cash' | 'bank' | 'upi' | 'credit_card' | 'savings'
 export type RangePreset = 'today' | 'week' | 'month' | 'lastMonth' | 'year' | 'custom' | 'all'
+export type TransactionSource = 'manual' | 'recurring' | 'import'
 
 export interface Category {
   id: string
@@ -38,7 +39,21 @@ export interface Transaction {
   date: string
   notes: string
   merchant: string
+  source?: TransactionSource
+  /** Bank reference used to make statement imports idempotent. */
+  externalId?: string | null
   isDemo?: boolean
+  createdAt: string
+  updatedAt?: string
+}
+
+export interface Receipt {
+  id: string
+  transactionId: string
+  storagePath: string
+  fileName: string
+  mimeType: string
+  sizeBytes: number
   createdAt: string
 }
 

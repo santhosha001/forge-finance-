@@ -1,9 +1,22 @@
 import type { DateRange, RangePreset } from '../types'
 
-export const uid = () =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+/** Always a UUID v4: the Supabase tables use uuid primary keys. */
+export const uid = (): string => {
+  if (typeof crypto !== 'undefined') {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+    if (typeof crypto.getRandomValues === 'function') {
+      const bytes = crypto.getRandomValues(new Uint8Array(16))
+      bytes[6] = (bytes[6] & 0x0f) | 0x40
+      bytes[8] = (bytes[8] & 0x3f) | 0x80
+      const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+    }
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+    const random = (Math.random() * 16) | 0
+    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16)
+  })
+}
 
 export const todayISO = () => new Date().toISOString().slice(0, 10)
 export const currentMonth = () => todayISO().slice(0, 7)
@@ -90,6 +103,9 @@ export function monthsBetween(start: string, end: string, max = 24): string[] {
 }
 
 export function csvEscape(value: unknown): string {
-  const str = String(value ?? '')
-  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  let str = String(value ?? '')
+  // Spreadsheet formula injection: a leading = + - @ or control char runs as a formula.
+  if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`
+  return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str
 }

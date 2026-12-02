@@ -1,54 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { CheckCircle2, Cloud, Database, Download, HardDrive, LogIn, LogOut, RotateCcw, Smartphone, Trash2, Upload } from 'lucide-react'
+import { CheckCircle2, Cloud, Database, Download, HardDrive, LogOut, RotateCcw, Smartphone, Trash2, Upload } from 'lucide-react'
 import { useApp } from '../context/AppDataContext'
 import { useInstallPrompt } from '../hooks/useInstallPrompt'
-import { supabaseAuth, supabaseConfigured } from '../lib/repository'
+import { supabaseConfigured } from '../lib/repository'
 import { formatDate, todayISO } from '../lib/format'
 import { Button, Card, Field, Input, PageHeader, Select } from '../components/ui'
 
 const currencies = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD']
 
 export function SettingsPage() {
-  const { data, updateSettings, clearDemoData, resetAll, requestConfirm, repositoryName, notify } = useApp()
+  const { data, updateSettings, clearDemoData, resetAll, replaceAll, requestConfirm, repositoryName, notify, user, signOut } = useApp()
   const { canInstall, installed, isIOS, install } = useInstallPrompt()
   const [businessName, setBusinessName] = useState(data.businessName)
   const [currency, setCurrency] = useState(data.currency)
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [authBusy, setAuthBusy] = useState(false)
-  const [authMessage, setAuthMessage] = useState('')
-  const [userEmail, setUserEmail] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!supabaseAuth) return
-    supabaseAuth.getUser().then(({ data: result }) => setUserEmail(result.user?.email ?? null))
-  }, [])
+    setBusinessName(data.businessName)
+    setCurrency(data.currency)
+  }, [data.businessName, data.currency])
 
   const save = (e: FormEvent) => {
     e.preventDefault()
     updateSettings({ businessName: businessName.trim() || 'Forge Media', currency })
-  }
-
-  const auth = async (mode: 'signIn' | 'signUp') => {
-    if (!supabaseAuth) return
-    setAuthBusy(true)
-    setAuthMessage('')
-    const result = mode === 'signIn'
-      ? await supabaseAuth.signInWithPassword({ email, password })
-      : await supabaseAuth.signUp({ email, password })
-    setAuthBusy(false)
-    if (result.error) setAuthMessage(result.error.message)
-    else {
-      setAuthMessage(mode === 'signIn' ? 'Signed in successfully' : 'Account created. Check your email if confirmation is required.')
-      setUserEmail(result.data.user?.email ?? null)
-    }
-  }
-
-  const signOut = async () => {
-    if (!supabaseAuth) return
-    await supabaseAuth.signOut()
-    setUserEmail(null)
-    setAuthMessage('Signed out')
   }
 
   const exportBackup = () => {
@@ -67,11 +40,9 @@ export function SettingsPage() {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result)) as typeof data
-        if (!Array.isArray(parsed.transactions) || !Array.isArray(parsed.accounts)) throw new Error('Invalid backup file')
-        requestConfirm('Replace all current workspace data with this backup?', () => {
-          localStorage.setItem('forge-finance:data:v1', JSON.stringify(parsed))
-          window.location.reload()
-        })
+        if (!Array.isArray(parsed.transactions) || !Array.isArray(parsed.accounts) || !Array.isArray(parsed.categories)) throw new Error('Invalid backup file')
+        const next = { ...data, ...parsed, version: 1 }
+        requestConfirm('Replace all current workspace data with this backup?', () => replaceAll(next))
       } catch {
         notify('That file is not a valid Forge Finance backup', 'error')
       }
@@ -108,31 +79,27 @@ export function SettingsPage() {
               <Button variant="outline" size="sm" onClick={exportBackup}><Download size={14} /> Export backup</Button>
               <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"><Upload size={14} /> Import backup<input type="file" accept="application/json" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) importBackup(file); e.target.value = '' }} /></label>
               {data.demoData ? <Button variant="outline" size="sm" onClick={() => requestConfirm('Remove all demo data and keep only your own entries?', clearDemoData)}><Trash2 size={14} /> Clear demo data</Button> : null}
-              <Button variant="danger" size="sm" onClick={() => requestConfirm('Reset the workspace? All current entries will be replaced with fresh demo data.', resetAll)}><RotateCcw size={14} /> Reset workspace</Button>
+              <Button variant="danger" size="sm" onClick={() => requestConfirm(repositoryName === 'supabase' ? 'Permanently delete every transaction, account, category, budget and recurring rule in the cloud? Your settings are kept.' : 'Reset the workspace? All current entries will be replaced with fresh demo data.', resetAll)}><RotateCcw size={14} /> {repositoryName === 'supabase' ? 'Erase all data' : 'Reset workspace'}</Button>
             </div>
           </div>
         </Card>
 
         <Card className="p-6">
           <h3 className="font-semibold text-slate-900">Cloud sync</h3>
-          <p className="mb-5 text-xs text-slate-500">{supabaseConfigured ? 'Sign in to sync data across devices.' : 'Add Supabase credentials to .env.local to enable cloud sync.'}</p>
+          <p className="mb-5 text-xs text-slate-500">{supabaseConfigured ? 'Your workspace is stored in Supabase and protected by row level security.' : 'Add Supabase credentials to .env.local to enable cloud sync.'}</p>
           {!supabaseConfigured ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
               <p className="font-medium text-slate-800">Not configured</p>
-              <p className="mt-1">Copy <code className="rounded bg-white px-1 py-0.5">.env.example</code> to <code className="rounded bg-white px-1 py-0.5">.env.local</code>, add your Supabase URL and anon key, then run <code className="rounded bg-white px-1 py-0.5">supabase/schema.sql</code> in your project. Restart the dev server afterwards. The local version keeps working without this.</p>
+              <p className="mt-1">Copy <code className="rounded bg-white px-1 py-0.5">.env.example</code> to <code className="rounded bg-white px-1 py-0.5">.env.local</code>, add your Supabase URL and publishable key, then apply the migrations in <code className="rounded bg-white px-1 py-0.5">supabase/migrations</code>. The local version keeps working without this.</p>
             </div>
-          ) : userEmail ? (
+          ) : user ? (
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-sm text-slate-700"><CheckCircle2 size={17} className="text-emerald-600" /> Signed in as {userEmail}</div>
-              <Button variant="outline" onClick={signOut}><LogOut size={15} /> Sign out</Button>
+              <div className="flex items-center gap-2 text-sm text-slate-700"><CheckCircle2 size={17} className="text-emerald-600" /> Signed in as {user.email}</div>
+              <p className="text-xs leading-relaxed text-slate-500">Every change saves to the cloud immediately. This device also keeps a read-only cache so the app opens offline.</p>
+              <Button variant="outline" onClick={() => void signOut()}><LogOut size={15} /> Sign out</Button>
             </div>
           ) : (
-            <form onSubmit={(e) => { e.preventDefault(); void auth('signIn') }} className="space-y-4">
-              <Field label="Email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
-              <Field label="Password"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
-              {authMessage ? <p className="text-xs text-rose-600">{authMessage}</p> : null}
-              <div className="flex gap-2"><Button type="submit" disabled={authBusy}><LogIn size={15} /> Sign in</Button><Button type="button" variant="outline" disabled={authBusy} onClick={() => void auth('signUp')}>Create account</Button></div>
-            </form>
+            <p className="text-sm text-slate-600">Sign in to sync this workspace.</p>
           )}
         </Card>
 
