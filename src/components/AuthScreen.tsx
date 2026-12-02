@@ -1,23 +1,59 @@
 import { useState, type FormEvent } from 'react'
-import { LockKeyhole } from 'lucide-react'
+import { LockKeyhole, UserRoundPlus } from 'lucide-react'
 import { useApp } from '../context/AppDataContext'
 import { Button, Field, Input } from './ui'
 
-/** Single-account sign in. Public sign-ups are disabled in Supabase. */
+/** Sign-up is a build-time opt-in intended only for the one-time staging setup. */
+const signUpEnabled = import.meta.env.VITE_ENABLE_SIGNUP === 'true'
+
+type AuthMode = 'signIn' | 'signUp'
+
 export function AuthScreen() {
-  const { signIn } = useApp()
+  const { signIn, signUp } = useApp()
+  const [mode, setMode] = useState<AuthMode>('signIn')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const creatingAccount = mode === 'signUp'
+
+  const switchMode = (next: AuthMode) => {
+    setMode(next)
+    setPassword('')
+    setConfirmPassword('')
+    setError('')
+    setNotice('')
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setBusy(true)
     setError('')
-    const result = await signIn(email.trim(), password)
+    setNotice('')
+
+    if (creatingAccount && password.length < 12) {
+      setError('Use a password with at least 12 characters.')
+      setBusy(false)
+      return
+    }
+    if (creatingAccount && password !== confirmPassword) {
+      setError('The passwords do not match.')
+      setBusy(false)
+      return
+    }
+
+    if (creatingAccount) {
+      const result = await signUp(email.trim(), password)
+      if (result.error) setError(result.error)
+      else if (result.needsEmailConfirmation) setNotice('Account request received. Check your email to confirm it, then sign in.')
+      else setNotice('Account created. Opening your workspace…')
+    } else {
+      const result = await signIn(email.trim(), password)
+      if (result.error) setError(result.error)
+    }
     setBusy(false)
-    if (result.error) setError(result.error)
   }
 
   return (
@@ -32,9 +68,28 @@ export function AuthScreen() {
 
         <div className="rounded-lg border border-rule bg-sheet p-6">
           <div className="mb-5">
-            <h1 className="text-xl font-semibold tracking-tight text-ink">Sign in</h1>
-            <p className="mt-1 text-sm text-ink-3">Your ledger is private to this account.</p>
+            <h1 className="text-xl font-semibold tracking-tight text-ink">{creatingAccount ? 'Create your account' : 'Sign in'}</h1>
+            <p className="mt-1 text-sm text-ink-3">{creatingAccount ? 'Set up the staging owner account.' : 'Your ledger is private to this account.'}</p>
           </div>
+
+          {signUpEnabled ? (
+            <div className="mb-5 grid grid-cols-2 rounded-md border border-rule p-0.5" role="tablist" aria-label="Account access">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!creatingAccount}
+                onClick={() => switchMode('signIn')}
+                className={`rounded px-2 py-1.5 text-[12px] font-medium transition-colors ${!creatingAccount ? 'bg-ink text-paper' : 'text-ink-3 hover:text-ink'}`}
+              >Sign in</button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={creatingAccount}
+                onClick={() => switchMode('signUp')}
+                className={`rounded px-2 py-1.5 text-[12px] font-medium transition-colors ${creatingAccount ? 'bg-ink text-paper' : 'text-ink-3 hover:text-ink'}`}
+              >Create account</button>
+            </div>
+          ) : null}
 
           <form onSubmit={submit} className="space-y-4">
             <Field label="Email">
@@ -47,24 +102,49 @@ export function AuthScreen() {
                 autoFocus
               />
             </Field>
-            <Field label="Password">
+            <Field label="Password" hint={creatingAccount ? 'At least 12 characters.' : undefined}>
               <Input
                 type="password"
-                autoComplete="current-password"
+                autoComplete={creatingAccount ? 'new-password' : 'current-password'}
+                minLength={creatingAccount ? 12 : undefined}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
               />
             </Field>
+            {creatingAccount ? (
+              <Field label="Confirm password">
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  required
+                />
+              </Field>
+            ) : null}
             {error ? <p role="alert" className="rounded-lg bg-stamp-soft px-3 py-2 text-xs leading-relaxed text-stamp">{error}</p> : null}
+            {notice ? <p role="status" className="rounded-lg border border-moss/25 bg-moss-soft px-3 py-2 text-xs leading-relaxed text-moss">{notice}</p> : null}
             <Button type="submit" className="w-full" disabled={busy}>
-              <LockKeyhole size={15} /> {busy ? 'Signing in…' : 'Sign in'}
+              {creatingAccount ? <UserRoundPlus size={15} /> : <LockKeyhole size={15} />}
+              {busy ? (creatingAccount ? 'Creating account…' : 'Signing in…') : creatingAccount ? 'Create account' : 'Sign in'}
             </Button>
           </form>
 
-          <p className="mt-5 border-t border-rule pt-4 text-xs leading-relaxed text-ink-3">
-            Access is by invitation only. Ask the workspace owner to create your account.
-          </p>
+          {creatingAccount ? (
+            <p className="mt-5 border-t border-rule pt-4 text-xs leading-relaxed text-ink-3">
+              One-time staging setup: after creating the owner account, disable sign-ups in Supabase and turn off the staging sign-up flag.
+            </p>
+          ) : signUpEnabled ? (
+            <p className="mt-5 border-t border-rule pt-4 text-xs leading-relaxed text-ink-3">
+              Staging sign-up is temporarily enabled. Disable it after the owner account is created.
+            </p>
+          ) : (
+            <p className="mt-5 border-t border-rule pt-4 text-xs leading-relaxed text-ink-3">
+              Access is by invitation only. Ask the workspace owner to create your account.
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -31,6 +31,7 @@ interface AppContextValue {
   user: User | null
   authReady: boolean
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
+  signUp: (email: string, password: string) => Promise<{ error: string | null; needsEmailConfirmation: boolean }>
   signOut: () => Promise<void>
   reload: () => Promise<void>
   toasts: Toast[]
@@ -202,8 +203,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabaseAuth) return { error: 'Cloud sync is not configured.' }
-    const { error: authError } = await supabaseAuth.signInWithPassword({ email, password })
-    return { error: authError ? authError.message : null }
+    try {
+      const { error: authError } = await supabaseAuth.signInWithPassword({ email, password })
+      return { error: authError ? authError.message : null }
+    } catch (authError) {
+      return { error: messageOf(authError, 'Unable to sign in.') }
+    }
+  }, [])
+
+  const signUp = useCallback(async (email: string, password: string) => {
+    if (!supabaseAuth) return { error: 'Cloud sync is not configured.', needsEmailConfirmation: false }
+    try {
+      const { data: authData, error: authError } = await supabaseAuth.signUp({ email, password })
+      return {
+        error: authError ? authError.message : null,
+        needsEmailConfirmation: !authError && !authData.session,
+      }
+    } catch (authError) {
+      return { error: messageOf(authError, 'Unable to create the account.'), needsEmailConfirmation: false }
+    }
   }, [])
 
   const signOut = useCallback(async () => {
@@ -507,7 +525,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppContextValue>(() => ({
     data, loading, saving, error, repositoryName: repository.name,
-    user, authReady, signIn, signOut, reload,
+    user, authReady, signIn, signUp, signOut, reload,
     toasts, notify, dismissToast, confirmation, requestConfirm, closeConfirm,
     transactionForm, openTransactionForm, closeTransactionForm,
     addTransaction, updateTransaction, deleteTransaction, addTransactions,
@@ -518,7 +536,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addReceipt, removeReceipt, receiptLink,
     transfer, clearDemoData, resetAll, replaceAll, updateSettings,
   }), [
-    data, loading, saving, error, user, authReady, signIn, signOut, reload,
+    data, loading, saving, error, user, authReady, signIn, signUp, signOut, reload,
     toasts, notify, dismissToast, confirmation, requestConfirm, closeConfirm,
     transactionForm, openTransactionForm, closeTransactionForm,
     addTransaction, updateTransaction, deleteTransaction, addTransactions,

@@ -29,8 +29,9 @@ A **business income** entry with payment method **Pending** appears as an outsta
 
 1. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the Supabase publishable/anon key; never use a service-role key in the browser).
 2. Apply the SQL files in `supabase/migrations/` in filename order, or use the Supabase CLI to apply the migrations.
-3. In Supabase Auth, disable public sign-ups and create the one invited user from the dashboard.
-4. Restart the dev server and sign in. The app uses user-scoped RLS; receipts are stored in a private bucket.
+3. Public sign-ups are off by default. For the one-time staging owner setup only, set `VITE_ENABLE_SIGNUP=true` in the staging build and temporarily enable sign-ups in that staging project's Supabase Auth settings. Create the account, then turn off Supabase sign-ups and set the flag back to `false`.
+4. For production, leave sign-ups disabled and create the invited user in the Supabase dashboard.
+5. The app uses user-scoped RLS; receipts are stored in a private bucket.
 
 The published key is intended for browser use only because database and storage access are constrained by RLS. Keep `.env.local` out of Git.
 
@@ -43,7 +44,7 @@ This is a static Vite build. Connect the GitHub repository to Cloudflare Pages a
 - **Build output directory:** `dist`
 - **Root directory:** repository root
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Pages production build environment. The build copies `public/_headers` into `dist`, applying browser security headers and immutable caching for hashed assets.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Pages build environment. For the dedicated staging Pages project only, temporarily set `VITE_ENABLE_SIGNUP=true` while creating its owner/test account; turn it off immediately afterward and disable sign-ups in staging Auth. Leave the flag unset or `false` for production. The build copies `public/_headers` into `dist`, applying browser security headers and immutable caching for hashed assets.
 
 Before using Pages Preview deployments for active testing, configure the Preview environment with a **separate staging Supabase project**. Do not point a preview scan at the production workspace. `.github/workflows/quality.yml` runs typechecking, a production build, and desktop/mobile browser smoke tests on pushes and pull requests.
 
